@@ -41,6 +41,7 @@
 - Workflow code that waits with the wrong context, such as the outer one inside `sutra.Go`, now fails the workflow task with a message that says so. Before this, the worker hung: the task kept its slot, `Worker.Stop` never returned and the run showed no error.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
 - Opening a backfill link in the console scrolls to the selected backfill once. Progress updates no longer pull the page back after you scroll away.
+- Updated the [workflow engine comparison](guides/when-to-use-sutra.md) with Restate, Inngest and Trigger.dev, and refreshed the existing entries.
 - The server and demo images now use Alpine 3.25, which gets security updates until November 2028. Alpine 3.21 no longer gets them. No action is needed when you upgrade.
 
 Migration 0033 is additive. The first measurement after the upgrade reads all finished runs once.
