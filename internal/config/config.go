@@ -225,6 +225,7 @@ func onOff(k, def string) (bool, error) {
 }
 
 func env(k, def string) string {
+	known[k] = true
 	if v, ok := os.LookupEnv(k); ok && v != "" {
 		return v
 	}

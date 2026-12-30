@@ -60,6 +60,7 @@ func server(c *client) *mcp.Server {
 		add(s, "sutra_list_workflows", "Find recent runs, newest first. Filter by queue or status including FAILED or BLOCKED. Pass next as cursor.", c.list)
 		add(s, "sutra_inspect_workflow", "Diagnose a run by ID. Returns blockers and pending activities (up to 50 each), status and guidance without payloads or error text.", c.inspect)
 		add(s, "sutra_list_pending_activities", "Find pending activities by queue and state, highest attempt first. Use RETRY_WAIT for delayed retries. Zero max_attempts means unlimited.", c.pending)
+		add(s, "sutra_list_schedules", "Check when schedules fire: cron or interval, timezone, paused state, next and last fire times, overlap policy, and how many fires were skipped. Notes, which can hold the reason for a pause, are withheld. Snapshot pages of 50 schedules.", c.schedules)
 	}
 	return s
 }

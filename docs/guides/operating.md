@@ -25,7 +25,7 @@ Open the console at `https://<your-sutra>/sutra-con/console`. Overview shows:
 
 **Queue backlog** shows ready workflow and activity tasks across the namespace, how many queues have a task waiting over five minutes, and the oldest wait. The table fits its rows up to the scroll limit, so quiet queues use less space. Browse five queues per page, sorted by longest wait or largest backlog. Select a queue name to inspect its limits. Expand **Concurrency groups** for slot usage and waiting runs.
 
-**Run outcomes** shows counts and shares of runs closed in the last 24 hours. Select a status to open matching runs. Recent failures and the **View failed runs** link are sorted by failure time (the run's closed time), newest first. **Show all outcomes** includes statuses with zero runs. Overview statistics refresh every 20 seconds, while the five recent failures and retrying activities refresh every 30 seconds. The Refresh button updates all three. Automatic polling pauses when the browser tab is in the background. If a refresh fails, the console keeps the last available counts and shows a retry control.
+**Run outcomes** shows counts and shares of runs closed in the last 24 hours. Select a status to open matching runs. **Recent failures** lists the five most recently closed failed or timed-out runs. **View failed and timed-out runs** opens the full search with the same statuses and ordering. Canceled and terminated runs are not included. **Show all outcomes** includes statuses with zero runs. Overview statistics refresh every 20 seconds, while the five recent failures and retrying activities refresh every 30 seconds. The Refresh button updates all three. Automatic polling pauses when the browser tab is in the background. If a refresh fails, the console keeps the last available counts and shows a retry control.
 
 From **Workflows**, open a run and choose **Pending** to see unfinished steps or **With errors** to find failures and retrying activities. Expand an activity to see its queue, worker, last heartbeat, configured timeouts and available deadlines. The history search also accepts a step number such as `#42`. To inspect a run removed by retention, enter its exact workflow ID and select **Look up archive by exact ID**. The archive lists the recorded history and Parquet object paths.
 
@@ -70,6 +70,14 @@ A database outage alone does not make `/healthz` fail. Check `/readyz` and the d
 If the log says `background loops did not stop in time`, a loop ignored shutdown. The process exits after 10 seconds anyway. Find that loop in the logs.
 
 ## Alerts and what to do
+
+### SutraDatabaseMetricsStale (warning)
+
+The server in the alert is still being scraped, but its database gauges are old or have never refreshed.
+
+1. Check that server's logs for `metrics collect failed` and check its connection to Postgres.
+2. Check whether `sutra_db_metrics_refresh_failures_total` is increasing. Compare queue depths across replicas before acting on a backlog alert.
+3. Confirm that `sutra_db_metrics_last_success_timestamp_seconds` advances again. The 60-second threshold allows four default refresh intervals. Adjust the rule if you increase `SUTRA_METRICS_INTERVAL`.
 
 ### SutraQueueHasNoWorkers (critical)
 

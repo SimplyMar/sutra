@@ -4,6 +4,12 @@
 groups:
   - name: sutra
     rules:
+      - alert: SutraDatabaseMetricsStale
+        expr: time() - sutra_db_metrics_last_success_timestamp_seconds > 60
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "Database metrics on {{ $labels.instance }} have not refreshed for over a minute"
       - alert: SutraQueueHasNoWorkers
         expr: max by (ns, queue, kind) (sutra_queue_ready_tasks) > 0
           unless on (ns, queue, kind) sum by (ns, queue, kind) (sutra_pollers_waiting) > 0

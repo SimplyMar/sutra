@@ -118,31 +118,64 @@ func Verify(ctx context.Context, db *store.DB, objs Exister, ns string, concurre
 	return res, nil
 }
 
-// ---- startup check: GCS soft delete vs. the database restore window ----
+// ---- periodic check: GCS soft delete vs. the database restore window ----
 
 // SoftDeleteReader reads the bucket's soft-delete retention.
 type SoftDeleteReader interface {
 	SoftDeleteRetention(ctx context.Context) (time.Duration, error)
 }
 
-// CheckSoftDelete compares the bucket's soft-delete retention with the database's
-// point-in-time-recovery window. After a restore to time T, objects deleted after T
-// (by namespace deletion, or by hand) can only be brought back from soft delete, so
-// the retention should be at least the restore window. Only warns; never blocks.
-// Returns the retention (-1 if unknown).
-func CheckSoftDelete(ctx context.Context, b SoftDeleteReader, pitr time.Duration, log *slog.Logger) time.Duration {
+// WatchSoftDelete checks the bucket immediately and hourly until shutdown.
+func WatchSoftDelete(ctx context.Context, b SoftDeleteReader, pitr time.Duration, log *slog.Logger) {
+	var last softDeleteStatus
 	if pitr <= 0 {
 		metrics.PayloadSoftDeleteShort.Set(0)
+		return
+	}
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		last.check(ctx, b, pitr, log)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// Distinguish a missing permission from a transient read failure.
+type softDeleteStatus struct {
+	checked   bool
+	retention time.Duration
+	denied    bool
+}
+
+// check compares the bucket's soft-delete retention with the database's
+// point-in-time-recovery window. After a restore to time T, objects deleted after T
+// (by namespace deletion, or by hand) can only be brought back from soft delete, so
+// the retention should be at least the restore window. Only logs when the result changes.
+// Returns the retention (-1 if unknown).
+func (last *softDeleteStatus) check(ctx context.Context, b SoftDeleteReader, pitr time.Duration, log *slog.Logger) time.Duration {
+	readCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ret, err := b.SoftDeleteRetention(readCtx)
+	if ctx.Err() != nil {
 		return -1
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	ret, err := b.SoftDeleteRetention(ctx)
+	if err != nil {
+		ret = -1
+	}
+	next := softDeleteStatus{checked: true, retention: ret, denied: errors.Is(err, payload.ErrNoBucketAccess)}
+	if next == *last {
+		return ret
+	}
+	*last = next
 	if err != nil {
 		metrics.PayloadSoftDeleteRetention.Set(-1)
 		metrics.PayloadSoftDeleteShort.Set(1)
 		msg := "could not read the payload bucket's soft-delete policy; check it by hand (docs/guides/restore-runbook.md)"
-		if errors.Is(err, payload.ErrNoBucketAccess) {
+		if next.denied {
 			msg = "the server may not read the payload bucket's settings (storage.buckets.get), so its soft-delete retention is unknown; check it by hand (docs/guides/restore-runbook.md)"
 		}
 		log.Warn(msg, "error", err, "pitr_window", pitr)

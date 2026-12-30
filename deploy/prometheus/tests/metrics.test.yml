@@ -1,0 +1,37 @@
+rule_files:
+  - ../sutra-alerts.yml
+
+evaluation_interval: 15s
+tests:
+  - name: a healthy replica cannot hide a stale one and a complete refresh clears the alert
+    interval: 15s
+    input_series:
+      - series: 'sutra_db_metrics_last_success_timestamp_seconds{instance="healthy"}'
+        values: '0+15x11'
+      - series: 'sutra_db_metrics_last_success_timestamp_seconds{instance="stale"}'
+        values: '0 15x9 165'
+    alert_rule_test:
+      - eval_time: 2m15s
+        alertname: SutraDatabaseMetricsStale
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: SutraDatabaseMetricsStale
+        exp_alerts:
+          - exp_labels: { instance: stale, severity: warning }
+            exp_annotations:
+              summary: "Database metrics on stale have not refreshed for over a minute"
+      - eval_time: 2m45s
+        alertname: SutraDatabaseMetricsStale
+        exp_alerts: []
+  - name: no refresh has succeeded since startup
+    interval: 15s
+    input_series:
+      - series: 'sutra_db_metrics_last_success_timestamp_seconds{instance="starting"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 2m30s
+        alertname: SutraDatabaseMetricsStale
+        exp_alerts:
+          - exp_labels: { instance: starting, severity: warning }
+            exp_annotations:
+              summary: "Database metrics on starting have not refreshed for over a minute"

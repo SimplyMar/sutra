@@ -314,7 +314,9 @@ Step fields:
 - `kind`: `activity`, `timer`, `local`, `signal` or `child`.
 - `status`: `SCHEDULED`, `STARTED`, `COMPLETED`, `FAILED` or `CANCELED`.
 - `seen_task`: the workflow task number that first saw this step's result. This is what keeps replay in order.
-- `cancel_requested` (bool): an activity was asked to cancel and has not closed yet.
+- `scheduled_task`: the workflow task number that created this step. Missing in old journals.
+- `cancel_task`: the workflow task number that cancelled this step, if any.
+- `cancel_requested` (bool): the workflow asked a running activity or a child to cancel.
 - `child_run_id`: child steps only: the child's run ID.
 - `attempt`: the current or last attempt number (activities).
 - `error`: the last error (an activity keeps its last failed attempt here while it retries).
@@ -334,7 +336,7 @@ Request (`SignalRequest`):
 |---|---|---|---|
 | `name` | string | yes | The signal name the workflow receives |
 | `payload` | any JSON | no | The value passed to `Receive` |
-| `request_id` | string | no | Same `request_id` on the same run = stored once |
+| `request_id` | string | no | Same `request_id` on the same run = stored once. Runs it continued from count too, if they closed in the last 10 minutes. See [Duplicate sends](../concepts/signals.md#duplicate-sends-request-id). |
 
 ```bash
 curl -s -X POST http://localhost:7233/api/v1/namespaces/default/workflows/order-42/signals \
@@ -378,7 +380,7 @@ Response, `200`: `{}`. Errors: `404 NOT_FOUND` when no run with this ID is open.
 
 ## Worker routes
 
-Workers call these. The SDK calls them for you.
+Workers call these. The SDK calls them for you. To write a worker in another language, read the [worker protocol](worker-protocol.md) too.
 
 ### 7. Poll for a workflow task
 
@@ -400,9 +402,10 @@ Workers can set `omit_consumed_signal_payloads` to `true`. A consumed signal kee
 | `lease_token` | The fencing token. Send it back. |
 | `attempt` | Which try this task is on |
 | `task_number` | This task's number (the run's `task_count` + 1). Send it back on complete. |
-| `run` | The run, as in route 3 (no input is needed here, but it is included) |
+| `run` | The run, as in route 3, with its `input`. `versions` holds saved version choices. `replay_attempts` maps a task number to its attempt, only for tasks that needed more than one |
 | `steps` | The full journal so far. Each step has `seen_task`. |
 | `signals` | Every signal of the run, oldest first, with `id`, `name`, `seen_task`, `consumed_seq`, and `payload` when included. |
+| `partial` | `true` when `steps` and `signals` hold only what is new. Only for [sticky workers](../concepts/sticky-workers.md) |
 
 ### 8. Complete a workflow task
 
@@ -432,13 +435,13 @@ Fields:
 
 Command kinds (the SDK sends these):
 - `schedule_activity`: start an activity (`seq`, `name`, `input`, `activity` options).
-- `start_timer`: start a timer (`seq`, `duration`).
+- `start_timer`: start a timer (`seq`, `name` = `timer`, `duration`).
 - `cancel_timer`: cancel a timer (`seq`).
 - `cancel_activity`: cancel an activity (`seq`).
-- `start_child`: start a child workflow (`seq`, `name` = its type, `input`, `child` options).
+- `start_child`: start a child workflow (`seq`, `name` = its type, `input`, `child` options). `child.workflow_id` is required. Optional: `queue` (default: the parent's), `parent_close_policy` (`TERMINATE` by default, `REQUEST_CANCEL` or `ABANDON`), `tags`, `execution_timeout` and `run_timeout`.
 - `cancel_child`: ask a child to cancel (`seq`).
 - `record_local`: save a local step (`seq`, `name`, `output` or `error`).
-- `consume_signal`: mark a signal as received (`seq`, `signal_id`).
+- `consume_signal`: mark a signal as received (`seq`, `signal_id`). A `name` is allowed but ignored: the server uses the signal's own name.
 - `complete_workflow`: end the run as `COMPLETED` (`output`).
 - `fail_workflow`: end the run as `FAILED` (`error`).
 - `cancel_workflow`: end the run as `CANCELED` (`error`). Sent when the workflow returns the canceled error after a cancel request.
@@ -487,7 +490,7 @@ Request: `{"worker_id": "..."}`. Responses: `200` with an `ActivityTask`, or `20
 | `attempt` | Attempt number, starting at 1 |
 | `heartbeat` | Details from the last heartbeat (from any earlier attempt) |
 | `options` | The `ActivityOptions` (queue, timeouts, retry policy) |
-| `deadline` | End of this attempt (when `start_to_close` is set) |
+| `deadline` | End of this attempt. If the options set no `start_to_close` and no `heartbeat_timeout`, it is 10 minutes after the claim. Missing when only `heartbeat_timeout` is set |
 | `idempotency_key` | `<run_id>/<seq>`. Same for every attempt. |
 
 ### 11. Heartbeat an activity
@@ -496,7 +499,7 @@ Request: `{"worker_id": "..."}`. Responses: `200` with an `ActivityTask`, or `20
 
 Request (`HeartbeatRequest`): `{"lease_token": "...", "details": {"done": 41200}}`
 
-Extends the lease by the heartbeat timeout, and saves `details`.
+Extends the lease by the heartbeat timeout, and saves `details`. Leave `details` out to keep the last saved value. `null` erases it.
 
 Response, `200` (`HeartbeatResponse`): `{"cancel_requested": false}`
 
@@ -524,7 +527,7 @@ The server applies the retry policy. If another try is allowed, it schedules it.
 
 Request (`ReleaseTaskRequest`): `{"lease_token": "..."}`
 
-Gives the task back to the queue at once, without counting a failed attempt. Used on worker shutdown. Response `200`: `{}`. Error `409 LEASE_LOST`.
+Gives an activity or workflow task back to the queue at once, without counting a failed attempt. Used on worker shutdown. Response `200`: `{}`. Error `409 LEASE_LOST`.
 
 ## Admin routes
 
@@ -661,7 +664,7 @@ A schedule starts a workflow on a timetable. See [Schedules](../concepts/schedul
 | `PUT .../schedules/{id}` | client | Replace the settings. Counters are kept. Send `paused` too. | `200` `Schedule`. `404` if missing. |
 | `DELETE .../schedules/{id}` | client | Delete the schedule. Its runs are not touched. | `200` `{}`. `404` if missing. |
 | `POST .../schedules/{id}/pause` | client | Body `{"paused": true, "note": "why"}`. `false` resumes it. | `200` `{}` |
-| `POST .../schedules/{id}/trigger` | client | Start one run now, ignoring the overlap policy | `200` `{"workflow_id": "...", "run_id": "..."}` |
+| `POST .../schedules/{id}/trigger` | client | Start one run now, ignoring the overlap policy (optional JSON `request_id` for safe retries) | `200` `{"workflow_id": "...", "run_id": "..."}` |
 
 Create example:
 

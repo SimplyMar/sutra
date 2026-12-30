@@ -1,0 +1,38 @@
+{
+  "about": "The code was changed: an activity became a timer.",
+  "workflow": "Nap",
+  "tasks": [
+    {
+      "about": "Step 1 in the journal is an activity that happens to be named timer. The kind is different, so this is not a match.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Nap",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          }
+        ],
+        "signals": []
+      },
+      "fail": {"type": "NonDeterminism"}
+    }
+  ]
+}

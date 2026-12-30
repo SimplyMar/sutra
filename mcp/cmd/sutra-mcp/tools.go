@@ -207,6 +207,62 @@ func (c *client) stats(ctx context.Context, in page) (stats, error) {
 	return out, err
 }
 
+type schedule struct {
+	ID           string `json:"id"`
+	Cron         string `json:"cron,omitempty"`
+	Interval     string `json:"interval,omitempty"`
+	Timezone     string `json:"timezone"`
+	Overlap      string `json:"overlap"`
+	Paused       bool   `json:"paused"`
+	WorkflowType string `json:"workflow_type"`
+	Queue        string `json:"queue"`
+	NextFire     string `json:"next_fire_at,omitempty"`
+	LastFire     string `json:"last_fire_at,omitempty"`
+	Fires        int64  `json:"fires_total"`
+	Skipped      int64  `json:"skipped_total"`
+}
+type schedules struct {
+	Schedules []schedule `json:"schedules"`
+	Next      int        `json:"next_offset,omitempty"`
+}
+
+func (c *client) schedules(ctx context.Context, in page) (schedules, error) {
+	// The API nests the timing and the workflow. The action also holds the input
+	// and tags, so only the two fields needed here are decoded.
+	var body struct {
+		Schedules []struct {
+			schedule
+			Spec struct {
+				Cron     string `json:"cron"`
+				Interval string `json:"interval"`
+				Timezone string `json:"timezone"`
+			} `json:"spec"`
+			Action struct {
+				WorkflowType string `json:"workflow_type"`
+				Queue        string `json:"queue"`
+			} `json:"action"`
+		} `json:"schedules"`
+	}
+	if err := c.read(ctx, "/schedules", nil, &body); err != nil {
+		return schedules{}, err
+	}
+	rows, next, err := window(body.Schedules, in.Offset)
+	if err != nil {
+		return schedules{}, err
+	}
+	out := schedules{Schedules: make([]schedule, len(rows)), Next: next}
+	for i, row := range rows {
+		s := row.schedule
+		s.Cron, s.Interval, s.Timezone = row.Spec.Cron, row.Spec.Interval, row.Spec.Timezone
+		if s.Timezone == "" {
+			s.Timezone = "UTC"
+		}
+		s.WorkflowType, s.Queue = row.Action.WorkflowType, row.Action.Queue
+		out.Schedules[i] = s
+	}
+	return out, nil
+}
+
 type count struct {
 	Queue  string `json:"queue"`
 	Type   string `json:"workflow_type"`

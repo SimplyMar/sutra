@@ -1,0 +1,96 @@
+{
+  "about": "Run one activity and return its result.",
+  "workflow": "Greet",
+  "tasks": [
+    {
+      "about": "The first task. Nothing is saved yet.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Greet",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": "Ada",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "schedule_activity", "seq": 1, "name": "Greet", "input": "Ada", "activity": {"queue": "q"}}]}
+    },
+    {
+      "about": "A signal nobody reads wakes the workflow while the activity runs. Nothing new to do, but report the signal.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Greet",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": "Ada",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "Greet",
+            "status": "STARTED",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "note", "payload": "hi"}]
+      },
+      "complete": {"commands": [], "seen_signals": [1]}
+    },
+    {
+      "about": "The activity is done.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Greet",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": "Ada",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "Greet",
+            "status": "COMPLETED",
+            "output": "Hello Ada",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "note", "payload": "hi", "seen_task": 2}]
+      },
+      "complete": {"commands": [{"kind": "complete_workflow", "output": "Hello Ada"}], "seen_steps": [1]}
+    }
+  ]
+}

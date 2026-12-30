@@ -11,7 +11,7 @@ Sutra is in beta. The supported test unit is a matching server release and SDK t
 
 ## Upgrade a server
 
-Rehearse against the restored copy with outbound effects disabled. Run the target image with the `migrate` argument and the restored database configuration. Check migration logs and readiness before testing a worker. Never change a previously applied migration.
+Rehearse against the restored copy with outbound effects disabled. Run the target image with the `migrate` argument and the restored database configuration. Check migration logs and readiness before testing a worker. The log has a line when each migration starts and when it finishes, with the time it took. A server that waits for another one to migrate says so. Do not restart a server while a migration runs. Never change a previously applied migration.
 
 For this beta, migrations 0021 and 0022 preserve replay boundaries and cancellation records. Complete the server upgrade and drain older replicas before introducing new SDK workers. If versions cannot coexist, stop intake and use a maintenance window. Record when the last old worker exits.
 

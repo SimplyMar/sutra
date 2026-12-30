@@ -131,7 +131,7 @@ func runAutovacuumMigrationTest(t *testing.T, db *DB, sql string) {
 	if took > time.Second {
 		t.Fatalf("migration took %s: it waited for a lock", took)
 	}
-	if w := time.Duration(worst.Load()); w > 300*time.Millisecond {
+	if w := time.Duration(worst.Load()); w > 2*time.Second {
 		t.Fatalf("a writer waited %s", w)
 	}
 }

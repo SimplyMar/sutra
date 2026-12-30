@@ -325,16 +325,15 @@ func (db *DB) DropPayloadOrphan(ctx context.Context, object string) error {
 
 // PayloadOrphanStats is the size of the orphan backlog, for metrics.
 type PayloadOrphanStats struct {
-	Orphans, OrphanBytes, Due, DueBytes, Refs int64
+	Orphans, OrphanBytes, Due, DueBytes int64
 }
 
 func (db *DB) PayloadOrphanStats(ctx context.Context, grace time.Duration) (PayloadOrphanStats, error) {
 	var s PayloadOrphanStats
 	err := db.Pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(size_bytes), 0)::bigint,
 		count(*) FILTER (WHERE unreferenced_since < now() - $1::interval AND created_at < now() - $1::interval),
-		coalesce(sum(size_bytes) FILTER (WHERE unreferenced_since < now() - $1::interval AND created_at < now() - $1::interval), 0)::bigint,
-		(SELECT count(*) FROM payload_refs)
-		FROM payload_orphans`, grace).Scan(&s.Orphans, &s.OrphanBytes, &s.Due, &s.DueBytes, &s.Refs)
+		coalesce(sum(size_bytes) FILTER (WHERE unreferenced_since < now() - $1::interval AND created_at < now() - $1::interval), 0)::bigint
+		FROM payload_orphans`, grace).Scan(&s.Orphans, &s.OrphanBytes, &s.Due, &s.DueBytes)
 	return s, err
 }
 

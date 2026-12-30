@@ -2,15 +2,29 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
 import { getAuthState, subscribeAuth } from "../../feature/auth/authStore";
+import { ApiError } from "../../services/api";
 import { getErrorMessage, isUnauthorized } from "../../services/errorMessage";
+
+const networkToastId = "sutra-network-error";
 
 function toastError(error: unknown) {
   // A 401 sends the user to the login page; a toast on top would only repeat it.
-  if (isUnauthorized(error)) return;
-  toast.error(getErrorMessage(error));
+  if (!isUnauthorized(error)) toast.error(getErrorMessage(error));
 }
 
-const queryClient = new QueryClient({
+function toastQueryError(error: unknown) {
+  if (error instanceof ApiError && error.status === 0 && error.code === "NETWORK") {
+    toast.error(getErrorMessage(error), { id: networkToastId, duration: Infinity });
+  } else {
+    toastError(error);
+  }
+}
+
+function clearNetworkError() {
+  toast.dismiss(networkToastId);
+}
+
+export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: (count, error) => !isUnauthorized(error) && (error as { status?: number }).status !== 404 && count < 1,
@@ -20,11 +34,12 @@ const queryClient = new QueryClient({
   // A query with `meta.silentError` shows its own error in place, so a toast
   // on every refresh would only repeat it.
   queryCache: new QueryCache({
+    onSuccess: clearNetworkError,
     onError: (error, query) => {
-      if (!query.meta?.silentError) toastError(error);
+      if (!query.meta?.silentError) toastQueryError(error);
     },
   }),
-  mutationCache: new MutationCache({ onError: toastError }),
+  mutationCache: new MutationCache({ onError: toastError, onSuccess: clearNetworkError }),
 });
 
 export function QueryProvider({ children }: { children: ReactNode }) {

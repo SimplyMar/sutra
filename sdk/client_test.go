@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/debrajrout/sutra/sdk/api"
@@ -137,5 +138,41 @@ func TestGetFollowsContinuedRun(t *testing.T) {
 				t.Fatalf("Get = %q, %v with RunID %q, want %q", got, err, run.RunID, tc.want)
 			}
 		})
+	}
+}
+
+func TestTriggerScheduleRetriesReuseRequestID(t *testing.T) {
+	var ids []string
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			RequestID string `json:"request_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		ids = append(ids, req.RequestID)
+		if len(ids) == 1 {
+			http.Error(w, "reply lost", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{"workflow_id":"test"}`))
+	}))
+	defer srv.Close()
+	c, err := NewClient(ClientOptions{URL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := c.TriggerSchedule(context.Background(), "reports"); err != nil || got != "test" {
+			t.Fatalf("trigger = %q %v", got, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(ids) != 3 || ids[0] == "" || ids[0] != ids[1] || ids[0] == ids[2] {
+		t.Fatalf("request IDs = %q; want one ID across retries, fresh on next call", ids)
 	}
 }

@@ -57,4 +57,5 @@
 "reference/folder-structure/",
 "reference/http-api/",
 "reference/metrics/",
-"reference/settings/"]
+"reference/settings/",
+"reference/worker-protocol/"]

@@ -50,7 +50,7 @@ New here? Read [How Sutra works](guides/how-sutra-works.md), then [run it in fiv
 
 ## Look it up
 
-- [Go SDK](reference/go-sdk.md), [HTTP API](reference/http-api.md), [settings](reference/settings.md)
+- [Go SDK](reference/go-sdk.md), [HTTP API](reference/http-api.md), [worker protocol](reference/worker-protocol.md), [settings](reference/settings.md)
 - [Metrics and alerts](reference/metrics.md), [database](reference/database.md), [changelog](CHANGELOG.md)
 
 ## Understand the design

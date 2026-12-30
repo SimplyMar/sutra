@@ -1,0 +1,41 @@
+{
+  "about": "The worker completes a task that should fail.",
+  "workflow": "Greet",
+  "tasks": [
+    {
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Greet",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": "Ada",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "Greet",
+            "status": "COMPLETED",
+            "output": "Hello Ada",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "note", "payload": "hi", "seen_task": 2}]
+      },
+      "fail": {"type": "NonDeterminism"}
+    }
+  ],
+  "difference": "fail"
+}

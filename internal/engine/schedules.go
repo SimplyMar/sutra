@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -282,7 +283,10 @@ func (e *Engine) DeleteSchedule(ctx context.Context, ns, id string) error {
 }
 
 // TriggerSchedule starts the schedule's workflow now, ignoring its overlap policy.
-func (e *Engine) TriggerSchedule(ctx context.Context, ns, id string) (string, string, error) {
+func (e *Engine) TriggerSchedule(ctx context.Context, ns, id, requestID string) (string, string, error) {
+	if err := ValidateIndexedIdentifier("request_id", requestID); err != nil {
+		return "", "", err
+	}
 	var wid, runID string
 	err := e.DB.InTx(ctx, func(tx *store.Tx) error {
 		s, err := tx.LockSchedule(ctx, ns, id)
@@ -291,12 +295,30 @@ func (e *Engine) TriggerSchedule(ctx context.Context, ns, id string) (string, st
 		} else if err != nil {
 			return err
 		}
-		wid = s.ID + "-manual-" + uuid.NewString()[:8]
+		if requestID == "" {
+			wid = s.ID + "-manual-" + uuid.NewString()[:8]
+		} else {
+			hash := sha256.Sum256([]byte(requestID))
+			wid = fmt.Sprintf("%s-manual-%x", s.ID, hash[:16])
+			// Find the original receipt before using the potentially edited action.
+			r, err := tx.FindRunByRequestID(ctx, ns, wid, requestID)
+			if err == nil {
+				runID = r.String()
+				return nil
+			}
+			if !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+		}
+		reqID := requestID
+		if reqID == "" {
+			reqID = wid
+		}
 		now, err := tx.Now(ctx)
 		if err != nil {
 			return err
 		}
-		r, err := e.startFromSchedule(ctx, tx, s, wid, wid, now, nil)
+		r, err := e.startFromSchedule(ctx, tx, s, wid, reqID, now, nil)
 		if err != nil {
 			return err
 		}

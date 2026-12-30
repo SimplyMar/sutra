@@ -20,7 +20,9 @@ jobs:
             go.sum
             sdk/go.sum
             mcp/go.sum
+      - run: make lint
       - run: make test
+      - run: bash scripts/test_restore_drill.sh
       - run: go -C sdk test -race -tags=soak -run ^TestWorkerLifecycleSoak$ -count=1 -timeout=2m -v
       - run: go -C test/compare/temporal test ./...
       - run: |
@@ -46,7 +48,6 @@ jobs:
         timeout-minutes: 8
         run: |
           go -C mcp test -race ./...
-          go -C mcp vet ./...
           go -C mcp build -o /tmp/sutra-mcp ./cmd/sutra-mcp
           python3 mcp/test/smoke.py /tmp/sutra-mcp
           docker build -t sutra-mcp:beta5 ./mcp
@@ -55,22 +56,6 @@ jobs:
           test "$expected" = "$actual"
           python3 mcp/test/smoke.py
       - run: make e2e
-      - name: Verify access policy migration, audit rollback and deletion deadlines
-        env:
-          SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
-        run: go test -race -count=1 ./internal/store -run '^Test(AccessPolicyUpgrade|DeletionWindow)DB$' -v
-      - name: Verify concurrent queue updates and child run summaries
-        env:
-          SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
-        run: go test -race -count=1 ./internal/store -run '^Test((OverlappingQueueUpdatesKeepBothChanges|UpdateQueueStoresOnlyAcceptedChanges)DB|DBChildRunsLeaveOutPayloads)$' -v
-      - name: Verify schedule isolation and signals during continue-as-new
-        env:
-          SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
-        run: go test -race -count=1 ./internal/engine -run '^Test(SchedulesRejectUnusableActions|BrokenScheduleDoesNotBlockOthers|BrokenBackfillDoesNotBlockOthers|SignalDuringContinueAsNew)DB$' -v
-      - name: Verify a shutdown during a usage flush counts once
-        env:
-          SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
-        run: go test -race -count=1 ./internal/usage -run '^TestShutdownDuringFlushCountsOnceDB$' -v
       - run: go run ./test/load -scenario L1 -n 500
       - name: Upgrade from beta.5, batched wakeups, recovery and restore
         env:
@@ -85,6 +70,31 @@ jobs:
         with:
           name: integration
           path: test/e2e/last-run.log
+  # Without SUTRA_TEST_DB these tests skip, so "make test" alone never runs them.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: sutra
+          POSTGRES_PASSWORD: sutra
+          POSTGRES_DB: sutra
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U sutra -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run every database test
+        env:
+          SUTRA_TEST_DB: host=localhost port=5432 user=sutra password=sutra dbname=sutra sslmode=disable
+        run: |
+          go test -race -count=1 -v ./internal/... > database.log 2>&1 || { grep -vE '^=== |^ *--- (PASS|SKIP)' database.log; exit 1; }
+          grep -E '^(ok|--- SKIP)' database.log
+          ! grep -F 'SUTRA_TEST_DB not set' database.log
   security:
     runs-on: ubuntu-latest
     steps:

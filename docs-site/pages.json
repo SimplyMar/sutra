@@ -167,6 +167,10 @@
 "HTTP API reference",
 "Every Sutra HTTP endpoint for starting, signaling, searching and managing durable workflows, with request and response examples."
 ],
+"reference/worker-protocol.md": [
+"Worker protocol: write a Sutra worker in any language",
+"Every rule a Sutra worker must follow: leases, heartbeats, replay order, signals, cancel and versions."
+],
 "reference/settings.md": [
 "Server and worker settings",
 "All Sutra environment variables and Go worker options, with defaults, limits and production advice."

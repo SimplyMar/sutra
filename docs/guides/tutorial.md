@@ -206,6 +206,9 @@ Replace the 30-second wait with an approval that may take up to a day. In `Order
 		}).
 		AddFuture(deadline, func() {}).
 		Select(ctx)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if !approved {
 		return "not approved in time", nil
 	}

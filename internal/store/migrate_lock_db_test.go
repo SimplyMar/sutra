@@ -3,8 +3,10 @@ package store
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -144,6 +146,150 @@ func TestMigrationLockGivesUpAfterAttemptsDB(t *testing.T) {
 	if exists {
 		t.Fatal("a failed migration left changes behind")
 	}
+}
+
+// An operator can follow a long upgrade in the log: which migration runs, how long each one took,
+// and that a server waits for another one.
+func TestMigrationLogDB(t *testing.T) {
+	db := openTestDB(t, "store")
+	ctx := context.Background()
+	clean := func() {
+		exec(t, db, `DROP TABLE IF EXISTS mig_log_t`)
+		exec(t, db, `DELETE FROM schema_migrations WHERE version LIKE '9003_%'`)
+	}
+	clean()
+	t.Cleanup(clean)
+	files := fstest.MapFS{
+		"9003_a_table.sql": {Data: []byte("CREATE TABLE mig_log_t (id int);\n")},
+		"9003_b_index.sql": {Data: []byte(noTransaction + "\nCREATE INDEX CONCURRENTLY IF NOT EXISTS mig_log_i ON mig_log_t (id);\n")},
+		"9003_c_fails.sql": {Data: []byte("SELECT no_such_column FROM mig_log_t;\n")},
+	}
+	// The messages in order, each with its migration.
+	migrate := func(log *lockedBuffer) ([]string, error) {
+		_, err := db.migrateFrom(ctx, files, MigrateOptions{Log: slog.New(slog.NewJSONHandler(log, nil))})
+		return migrationLines(t, log), err
+	}
+
+	var logs lockedBuffer
+	got, err := migrate(&logs)
+	want := []string{
+		"migration started 9003_a_table.sql", "migration finished 9003_a_table.sql",
+		"migration started 9003_b_index.sql", "migration finished 9003_b_index.sql",
+		"migration started 9003_c_fails.sql",
+	}
+	if err == nil || !strings.Contains(err.Error(), "9003_c_fails.sql") || !slices.Equal(got, want) {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if strings.Count(logs.String(), `"took":`) != 2 {
+		t.Errorf("want the time of both finished migrations: %s", logs.String())
+	}
+
+	// Nothing to apply: nothing to say.
+	delete(files, "9003_c_fails.sql")
+	if got, err := migrate(&lockedBuffer{}); err != nil || len(got) != 0 {
+		t.Fatalf("got %q, %v", got, err)
+	}
+
+	// Another server holds the migration lock.
+	other, err := db.Pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Release()
+	if _, err := other.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrateLockID); err != nil {
+		t.Fatal(err)
+	}
+	unlock := sync.OnceFunc(func() { other.Exec(ctx, `SELECT pg_advisory_unlock($1)`, migrateLockID) }) //nolint:errcheck
+	defer unlock()
+	var waiting lockedBuffer
+	done := make(chan error, 1)
+	go func() {
+		_, err := db.migrateFrom(ctx, files, MigrateOptions{Log: slog.New(slog.NewJSONHandler(&waiting, nil))})
+		done <- err
+	}()
+	for start := time.Now(); !strings.Contains(waiting.String(), "another server is running migrations"); {
+		if time.Since(start) > 10*time.Second {
+			t.Fatal("no message about the wait")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("did not wait for the lock: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting after the lock was released")
+	}
+	// The lock was given back, so the next server does not wait.
+	if got, err := migrate(&lockedBuffer{}); err != nil || len(got) != 0 {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+// Two servers start together during an upgrade that builds an index concurrently. The one that
+// waits for the migration lock must not hold up that build, or Postgres ends one of them.
+func TestMigrationWaitDoesNotDeadlockDB(t *testing.T) {
+	db := openTestDB(t, "store")
+	ctx := context.Background()
+	clean := func() {
+		exec(t, db, `DROP TABLE IF EXISTS mig_wait_t`)
+		exec(t, db, `DELETE FROM schema_migrations WHERE version LIKE '9004_%'`)
+	}
+	clean()
+	t.Cleanup(clean)
+	files := fstest.MapFS{
+		"9004_a_table.sql": {Data: []byte("CREATE TABLE mig_wait_t (id int);\nSELECT pg_sleep(1);\n")},
+		"9004_b_index.sql": {Data: []byte(noTransaction + "\nCREATE INDEX CONCURRENTLY IF NOT EXISTS mig_wait_i ON mig_wait_t (id);\n")},
+	}
+	type result struct {
+		applied []string
+		err     error
+	}
+	migrate := func(log *lockedBuffer) <-chan result {
+		done := make(chan result, 1)
+		go func() {
+			applied, err := db.migrateFrom(ctx, files, MigrateOptions{Log: slog.New(slog.NewJSONHandler(log, nil))})
+			done <- result{applied, err}
+		}()
+		return done
+	}
+	var first, second lockedBuffer
+	migrating := migrate(&first)
+	for start := time.Now(); !strings.Contains(first.String(), "migration started"); time.Sleep(10 * time.Millisecond) {
+		if time.Since(start) > 10*time.Second {
+			t.Fatal("the first server did not start to migrate")
+		}
+	}
+	waiting := migrate(&second)
+	if r := <-migrating; r.err != nil || len(r.applied) != 2 {
+		t.Errorf("the server that migrates: applied %q, %v", r.applied, r.err)
+	}
+	if r := <-waiting; r.err != nil || len(r.applied) != 0 {
+		t.Errorf("the server that waits: applied %q, %v", r.applied, r.err)
+	}
+	if n := strings.Count(second.String(), "another server is running migrations"); n != 1 {
+		t.Errorf("want one line about the wait, got %d: %s", n, second.String())
+	}
+}
+
+func migrationLines(t *testing.T, log *lockedBuffer) []string {
+	t.Helper()
+	var lines []string
+	for line := range strings.Lines(log.String()) {
+		var entry struct{ Msg, Migration string }
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, strings.TrimSpace(entry.Msg+" "+entry.Migration))
+	}
+	return lines
 }
 
 // A failed concurrent build leaves an invalid index. A different schema may

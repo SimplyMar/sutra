@@ -94,6 +94,10 @@ Each signal request can carry a `request_id`. If the same run gets the same `req
 
 The Go client does this for you. Each `SignalWorkflow` call gets its own request ID, and the retries of that call use the same ID. So a network retry does **not** send the signal twice. Two separate `SignalWorkflow` calls are two signals.
 
+This also works when the workflow [continues as new](cancel-terminate-continue-as-new.md#continue-as-new) between the first send and the retry. Sutra looks for the `request_id` in the earlier runs of the same chain, back to runs that closed in the **last 10 minutes**. The limit is fixed. The Go client retries for 2 minutes by default. If you set `RetryFor` above 10 minutes, or retry later yourself, a signal that an earlier run already received can be delivered again.
+
+A run that you start later with the same workflow ID is not part of the chain. It gets its own signals, even if they reuse a `request_id`.
+
 If you call the HTTP API yourself and you want safe retries, send the same `request_id` on each retry. See [HTTP API](../reference/http-api.md).
 
 ## On failure
@@ -103,7 +107,7 @@ If you call the HTTP API yourself and you want safe retries, send the same `requ
 | Signal sent before the workflow waits for it | Kept in the mailbox until `Receive` takes it |
 | Signal sent to a run that is not open (done, failed, or never started) | `NOT_FOUND` error (HTTP 404). Nothing is stored. |
 | Signal with an empty name | `BAD_REQUEST` error (HTTP 400) |
-| Retried signal call with the same `request_id` | Stored once. The retry gets a success reply. |
+| Retried signal call with the same `request_id` | Stored once. The retry gets a success reply. After a continue-as-new, this holds for 10 minutes. |
 | Run finishes with signals never received | The signals stay in the database. They never go to another run. |
 | Server or database down during a send | The Go client retries for up to 2 minutes. A signal is stored in one transaction, so it is either stored or not. |
 

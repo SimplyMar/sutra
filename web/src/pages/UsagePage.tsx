@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ArrowDownRight, ArrowUpRight, Database, Info, Minus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,9 +20,7 @@ import { useNamespace } from "@/feature/namespace/namespaceStore";
 import { useUsage } from "@/feature/usage/hooks";
 import { ActionsChart } from "@/feature/usage/components/ActionsChart";
 import { LimitsPanel } from "@/feature/usage/components/LimitsPanel";
-import { ACTION_GROUPS, METRIC_INFO, daySpan, fillDays, formatMBHours, groupValues, percentChange, previousMonth, thisMonth } from "@/feature/usage/usage";
-
-type Period = "this" | "previous" | "custom";
+import { ACTION_GROUPS, METRIC_INFO, fillDays, formatMBHours, groupValues, isValidRange, percentChange, readUsageRange, thisMonth, usageRangeParams, type UsagePeriod } from "@/feature/usage/usage";
 
 const rangeLabel = (from: string, to: string) => {
   const f = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
@@ -31,13 +30,18 @@ const rangeLabel = (from: string, to: string) => {
 export default function UsagePage() {
   useDocumentTitle("Usage");
   const ns = useNamespace();
-  const [period, setPeriod] = useState<Period>("this");
-  const [custom, setCustom] = useState(() => thisMonth());
-  const range = period === "this" ? thisMonth() : period === "previous" ? previousMonth() : custom;
-  const customError =
-    period === "custom" && (!custom.from || !custom.to || custom.to < custom.from || daySpan(custom.from, custom.to) > 367)
-      ? "Pick a start and end date, at most 366 days apart."
-      : null;
+  // The link holds the period, so a reload or a shared link shows the same range.
+  const [params, setParams] = useSearchParams();
+  const link = readUsageRange(params);
+  const { period } = link;
+  // The custom dates also live here: the link updates a moment later, which would undo typing in a date field.
+  const [custom, setCustom] = useState(() => (period === "custom" ? { from: link.from, to: link.to } : thisMonth()));
+  const range = period === "custom" ? custom : link;
+  const setPeriod = (next: UsagePeriod, dates = custom) => {
+    setCustom(dates);
+    setParams(usageRangeParams({ period: next, ...dates }), { replace: true });
+  };
+  const customError = period === "custom" && !isValidRange(range) ? "Pick a start and end date, at most 366 days apart." : null;
   const usage = useUsage(customError ? undefined : range.from, customError ? undefined : range.to);
   const data = customError ? undefined : usage.data;
 
@@ -62,7 +66,7 @@ export default function UsagePage() {
         <Segmented
           label="Date range"
           value={period}
-          onChange={setPeriod}
+          onChange={(p) => setPeriod(p)}
           options={[
             { value: "this", label: "This month" },
             { value: "previous", label: "Previous month" },
@@ -72,10 +76,10 @@ export default function UsagePage() {
         {period === "custom" && (
           <div className="flex flex-wrap items-center gap-2">
             <Input type="date" aria-label="From date" className="h-8 w-[9.5rem]" value={custom.from} max={custom.to}
-              onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
+              onChange={(e) => setPeriod("custom", { ...custom, from: e.target.value })} />
             <span className="text-xs text-muted-foreground">to</span>
             <Input type="date" aria-label="To date" className="h-8 w-[9.5rem]" value={custom.to} min={custom.from}
-              onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
+              onChange={(e) => setPeriod("custom", { ...custom, to: e.target.value })} />
           </div>
         )}
         <span className="text-xs text-muted-foreground">{customError ?? `${rangeLabel(range.from, range.to)} · UTC`}</span>

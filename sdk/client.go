@@ -342,7 +342,8 @@ func (c *Client) TriggerSchedule(ctx context.Context, id string) (string, error)
 	var out struct {
 		WorkflowID string `json:"workflow_id"`
 	}
-	_, err := c.t.do(ctx, http.MethodPost, c.path("/schedules/%s/trigger", url.PathEscape(id)), struct{}{}, &out)
+	_, err := c.t.do(ctx, http.MethodPost, c.path("/schedules/%s/trigger", url.PathEscape(id)),
+		api.TriggerScheduleRequest{RequestID: uuid.NewString()}, &out)
 	return out.WorkflowID, err
 }
 

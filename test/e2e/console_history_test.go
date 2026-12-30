@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/debrajrout/sutra/sdk/api"
+	"github.com/google/uuid"
 )
 
 func TestConsoleHistoryAndRunScopedActions(t *testing.T) {

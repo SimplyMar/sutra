@@ -29,6 +29,7 @@ export function useSchedule(id: string, refresh = true) {
     queryFn: () => schedulesApi.get(ns, id),
     enabled: !!ns && !!id,
     refetchInterval: refresh ? REFRESH_MS.list : false,
+    refetchOnWindowFocus: refresh,
   });
 }
 

@@ -1,0 +1,150 @@
+{
+  "about": "The timer fires first, and the signal comes too late.",
+  "workflow": "Approval",
+  "tasks": [
+    {
+      "about": "Start the timer and wait.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "start_timer", "seq": 1, "name": "timer", "duration": "1h"}]}
+    },
+    {
+      "about": "The timer fired.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "schedule_activity", "seq": 2, "name": "Record", "input": "expired", "activity": {"queue": "q"}}], "seen_steps": [1]}
+    },
+    {
+      "about": "The signal arrives now. The code no longer waits for it.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "Record",
+            "status": "STARTED",
+            "attempt": 1,
+            "scheduled_task": 2,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:05Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "approve", "payload": "yes"}]
+      },
+      "complete": {"commands": [], "seen_signals": [1]}
+    },
+    {
+      "about": "The timer and the signal are both here, but the code saw the timer first. It must not pick the signal now.",
+      "receive": {
+        "task_id": 104,
+        "lease_token": "lease-4",
+        "attempt": 1,
+        "task_number": 4,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 3,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "Record",
+            "status": "COMPLETED",
+            "output": "saved",
+            "attempt": 1,
+            "scheduled_task": 2,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:05Z",
+            "closed_at": "2026-01-01T00:00:06Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "approve", "payload": "yes", "seen_task": 3}]
+      },
+      "complete": {"commands": [{"kind": "complete_workflow", "output": "saved"}], "seen_steps": [2]}
+    }
+  ]
+}

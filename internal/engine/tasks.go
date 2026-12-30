@@ -454,6 +454,10 @@ func (e *Engine) applyCommand(ctx context.Context, tx *store.Tx, run *store.RunR
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
+		// The run is locked for this transaction. Remember the new tags here too,
+		// so a continue-as-new later in the same completion carries them over
+		// instead of copying the tags read before it.
+		run.Tags = c.Tags
 		tx.AddEvent(store.Event{NS: run.NS, RunID: run.RunID, Type: api.EventTagsUpdated, Details: map[string]any{"keys": keys}})
 		return tx.SetRunTags(ctx, run.RunID, c.Tags)
 	case api.CmdSetState:

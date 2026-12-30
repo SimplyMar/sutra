@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DetailPageSkeleton } from "@/components/ui/DetailPageSkeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/Stat";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,8 +23,8 @@ import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Run } from "@/types/sutra.types";
 import { ApiError } from "@/services/api";
-import { useArchivedRuns, useChildren, useHistory, usePendingActivities, useRun, useRunSummary, useRunsOfWorkflow, useSignals, useWorkflowActions } from "../hooks";
-import { isOpen, workflowLink } from "../status";
+import { useArchivedRuns, useChildren, useHistory, usePendingActivities, useRun, useRunPayload, useRunSummary, useRunsOfWorkflow, useSignals, useWorkflowActions } from "../hooks";
+import { isOpen, isPayloadView, workflowLink, type PayloadView } from "../status";
 import { ArchivedRunsTable } from "./ArchivedRunsTable";
 import { ReasonDialog } from "./ReasonDialog";
 import { RunsTable } from "./RunsTable";
@@ -45,8 +46,9 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
   const workflowReturn = getWorkflowListReturn(location.state);
   const requested = params.get("view") ?? "timeline";
   const tab = tabs.includes(requested) ? requested : "timeline";
-  const runQuery = useRun(workflowId, runId, ["input", "result", "state"].includes(tab) ? tab : "summary");
+  const runQuery = useRun(workflowId, runId);
   const run = runQuery.data;
+  const payload = useRunPayload(workflowId, runId ?? run?.run_id, isPayloadView(tab) ? tab : undefined);
   const live = isOpen(run?.status);
   const setTab = (view: string) => setParams(prev => {
     const next = new URLSearchParams(prev);
@@ -107,9 +109,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
 
   return (
     <div className="space-y-6">
-      <RunHeader key={run.run_id} run={run} refreshing={runQuery.isFetching} onRefresh={() => {
+      <RunHeader key={run.run_id} run={run} refreshing={runQuery.isFetching || payload.isFetching} onRefresh={() => {
         void runQuery.refetch();
         void summary.refetch();
+        if (isPayloadView(tab)) void payload.refetch();
         if (tab === "timeline" || tab === "events") void history.refetch();
         if (tab === "pending") void pending.refetch();
         if (tab === "signals") void signals.refetch();
@@ -180,9 +183,9 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
             <EmptyState icon={<Waypoints />} title="No steps yet" description="Steps appear here as the workflow schedules activities, timers, signals and child workflows." />
           ) : (
             timelineLayout === "axis" ? (
-              <TimeAxis run={run} steps={steps} pending={summary.data?.pending_activities ?? []} stepLink={(seq) => `${stepLink(seq)}&layout=list`} />
+              <TimeAxis key={run.run_id} run={run} steps={steps} pending={summary.data?.pending_activities ?? []} stepLink={(seq) => `${stepLink(seq)}&layout=list`} />
             ) : (
-              <StepThread key={focusStep ?? "all"} focusSeq={focusStep} pendingActivities={history.data?.pending_activities} steps={steps} run={run} childRuns={children.data} />
+              <StepThread key={`${run.run_id}:${focusStep ?? "all"}`} focusSeq={focusStep} pendingActivities={history.data?.pending_activities} steps={steps} run={run} childRuns={children.data} />
             )
           )}
         </TabsContent>
@@ -198,27 +201,35 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
         </TabsContent>
 
         <TabsContent value="events" className="mt-4">
-          <EventHistory run={run} steps={steps} pending={live ? summary.data?.pending_activities ?? [] : []} stepLink={stepLink} pendingLink={pendingLink} />
+          <EventHistory key={run.run_id} run={run} steps={steps} pending={live ? summary.data?.pending_activities ?? [] : []} stepLink={stepLink} pendingLink={pendingLink} />
         </TabsContent>
 
         <TabsContent value="input" className="mt-4">
           <SectionCard title="Input">
-            <JsonView value={run.input} empty="This run has no input." maxHeight="max-h-[60vh]" />
+            <Payload name="input" query={payload}>
+              {(loaded) => <JsonView value={loaded.input} empty="This run has no input." maxHeight="max-h-[60vh]" />}
+            </Payload>
           </SectionCard>
         </TabsContent>
         <TabsContent value="result" className="mt-4">
           <SectionCard title="Result">
-            <JsonView
-              value={run.result}
-              empty={isOpen(run.status) ? "No result yet - the workflow is still open." : "This run returned no result."}
-              maxHeight="max-h-[60vh]"
-            />
+            <Payload name="result" query={payload}>
+              {(loaded) => (
+                <JsonView
+                  value={loaded.result}
+                  empty={isOpen(loaded.status) ? "No result yet - the workflow is still open." : "This run returned no result."}
+                  maxHeight="max-h-[60vh]"
+                />
+              )}
+            </Payload>
           </SectionCard>
         </TabsContent>
         <TabsContent value="state" className="mt-4">
           <SectionCard title="State">
             <p className="mb-3 text-xs text-muted-foreground">The last state the workflow code published.</p>
-            <JsonView value={run.state} empty="The workflow has not published any state." maxHeight="max-h-[60vh]" />
+            <Payload name="state" query={payload}>
+              {(loaded) => <JsonView value={loaded.state} empty="The workflow has not published any state." maxHeight="max-h-[60vh]" />}
+            </Payload>
           </SectionCard>
         </TabsContent>
 
@@ -281,6 +292,19 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
         <RunInfo run={run} />
       </div>
       </div>
+    </div>
+  );
+}
+
+/** One payload of the run: only this part waits or fails, the rest of the page stays. */
+function Payload({ name, query, children }: { name: PayloadView; query: ReturnType<typeof useRunPayload>; children: (run: Run) => ReactNode }) {
+  if (query.data) return children(query.data);
+  if (query.isError) return <ErrorCard title={`The ${name} couldn't be loaded`} error={query.error} onRetry={() => query.refetch()} />;
+  return (
+    <div className="space-y-2" aria-label={`Loading ${name}`} aria-busy="true">
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="h-4 w-1/2" />
+      <Skeleton className="h-4 w-3/5" />
     </div>
   );
 }

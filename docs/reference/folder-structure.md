@@ -66,6 +66,7 @@ sutra/
 │   ├── e2e/                  End-to-end tests in Docker, including failure cases
 │   ├── load/                 Load generator and load scenarios
 │   ├── compare/temporal/     The same workflows on Temporal and Sutra, its own module
+│   ├── sdk-conformance/      JSON tests that every SDK must pass, in any language
 │   └── testdata/             Shared test fixtures
 │
 ├── benchmarks/               Benchmark scripts and results
@@ -111,6 +112,7 @@ The repository holds four Go modules. `go test ./...` in one of them does not to
 | A new usage metric | a constant in `sdk/api/diagnostics.go`, and `tx.Count` in the code that does the work |
 | A console page | `web/src/pages/` + `web/src/feature/<name>/` |
 | A failure test | `test/e2e/` |
+| A replay rule every SDK must follow | a case in `test/sdk-conformance/` |
 | A doc | `docs/concepts`, `docs/guides` or `docs/reference`, and add it to `docs/README.md` |
 
 ## Self-hosting

@@ -48,7 +48,7 @@ A workflow can read its own deadline:
 ```go
 info := sutra.GetWorkflowInfo(ctx)
 if info.Deadline != nil {
-    left := time.Until(*info.Deadline) // time left for this run
+    left := info.Deadline.Sub(sutra.Now(ctx)) // replay the same remaining time
     // for example, skip optional work when little time is left
     _ = left
 }

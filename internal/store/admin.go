@@ -491,7 +491,9 @@ func (db *DB) Gauges(ctx context.Context) (*GaugeSnapshot, error) {
 		}
 		g.Queues = append(g.Queues, q)
 	}
-	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	// Read the transactional open counters and the two partial indexes in one
 	// snapshot. Scanning retained history every scrape competes with workers.
 	rows, err = db.Pool.Query(ctx, `WITH totals AS (

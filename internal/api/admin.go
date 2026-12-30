@@ -190,7 +190,11 @@ func (h *Handler) pauseSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) triggerSchedule(w http.ResponseWriter, r *http.Request) {
-	wid, runID, err := h.Engine.TriggerSchedule(r.Context(), r.PathValue("ns"), r.PathValue("id"))
+	var req api.TriggerScheduleRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	wid, runID, err := h.Engine.TriggerSchedule(r.Context(), r.PathValue("ns"), r.PathValue("id"), req.RequestID)
 	h.reply(w, map[string]string{"workflow_id": wid, "run_id": runID}, err)
 }
 

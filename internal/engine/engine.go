@@ -450,10 +450,23 @@ func (e *Engine) Signal(ctx context.Context, ns, workflowID, expectedRun string,
 	})
 }
 
+// signalRetryWindow is how long after a run continued as new its signal request IDs still
+// count as already used. Longer than the Go client's default RetryFor (2 minutes), and
+// short enough that a signal never walks a very long chain.
+const signalRetryWindow = 10 * time.Minute
+
 func (e *Engine) addSignal(ctx context.Context, tx *store.Tx, run *store.RunRow, name string, payload []byte, signalBytes int, requestID string) error {
 	var reqID *string
 	if requestID != "" {
 		reqID = &requestID
+	}
+	// A retry can arrive after the run that read the signal has continued as new. Cancels
+	// all share one request ID, so an earlier run's cancel must not hide a new one.
+	if reqID != nil && run.ContinuedFrom != nil && name != api.CancelSignal {
+		stored, err := tx.SignalStoredEarlierInChain(ctx, run.RunID, requestID, signalRetryWindow)
+		if err != nil || stored {
+			return err
+		}
 	}
 	inserted, err := tx.InsertSignal(ctx, run.RunID, name, payload, reqID)
 	if err != nil || !inserted {

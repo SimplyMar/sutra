@@ -1,0 +1,266 @@
+{
+  "about": "Two branches run at once, and the second branch is faster.",
+  "workflow": "Branches",
+  "tasks": [
+    {
+      "about": "Each branch starts its first activity.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Branches",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {
+        "commands": [
+          {"kind": "schedule_activity", "seq": 1, "name": "A1", "activity": {"queue": "q"}},
+          {"kind": "schedule_activity", "seq": 2, "name": "B1", "activity": {"queue": "q"}}
+        ]
+      }
+    },
+    {
+      "about": "The second branch moves on, so B2 gets number 3.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Branches",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "A1",
+            "status": "STARTED",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "B1",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "schedule_activity", "seq": 3, "name": "B2", "activity": {"queue": "q"}}], "seen_steps": [2]}
+    },
+    {
+      "about": "The second branch is finished. The first one still waits.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Branches",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "A1",
+            "status": "STARTED",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "B1",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "activity",
+            "name": "B2",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 2,
+            "scheduled_at": "2026-01-01T00:00:05Z",
+            "started_at": "2026-01-01T00:00:06Z",
+            "closed_at": "2026-01-01T00:00:07Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [], "seen_steps": [3]}
+    },
+    {
+      "about": "Now the first branch moves on. A2 gets number 4, because B2 already has 3.",
+      "receive": {
+        "task_id": 104,
+        "lease_token": "lease-4",
+        "attempt": 1,
+        "task_number": 4,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Branches",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 3,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "A1",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:08Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "B1",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "activity",
+            "name": "B2",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 2,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:05Z",
+            "started_at": "2026-01-01T00:00:06Z",
+            "closed_at": "2026-01-01T00:00:07Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "schedule_activity", "seq": 4, "name": "A2", "activity": {"queue": "q"}}], "seen_steps": [1]}
+    },
+    {
+      "about": "Both branches are finished.",
+      "receive": {
+        "task_id": 105,
+        "lease_token": "lease-5",
+        "attempt": 1,
+        "task_number": 5,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Branches",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 4,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "A1",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "seen_task": 4,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:08Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "B1",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "activity",
+            "name": "B2",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 2,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:05Z",
+            "started_at": "2026-01-01T00:00:06Z",
+            "closed_at": "2026-01-01T00:00:07Z"
+          },
+          {
+            "seq": 4,
+            "kind": "activity",
+            "name": "A2",
+            "status": "COMPLETED",
+            "output": "x",
+            "attempt": 1,
+            "scheduled_task": 4,
+            "scheduled_at": "2026-01-01T00:00:09Z",
+            "started_at": "2026-01-01T00:00:10Z",
+            "closed_at": "2026-01-01T00:00:11Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "complete_workflow", "output": "done"}], "seen_steps": [4]}
+    }
+  ]
+}

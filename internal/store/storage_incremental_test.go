@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/debrajrout/sutra/sdk/api"
 )
@@ -236,6 +237,14 @@ func TestStorageUnderChurnDB(t *testing.T) {
 		cancel()
 	}
 	wg.Wait()
+	// Postgres can hold the lock of a pass that was cut short for a moment longer. The last
+	// measurement would then be skipped without an error, and old totals compared.
+	if err := db.Pool.AcquireFunc(t.Context(), func(c *pgxpool.Conn) error {
+		_, err := c.Exec(t.Context(), `SELECT pg_advisory_lock($1), pg_advisory_unlock($1)`, storageLock)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	measureAndCompare(t, db, ns, fmt.Sprintf("after %d changes, %d passes and %d cut short", changed.Load(), passes.Load(), cut.Load()))
 	t.Logf("changes=%d passes=%d cut=%d", changed.Load(), passes.Load(), cut.Load())
 }

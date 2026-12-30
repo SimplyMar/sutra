@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/debrajrout/sutra/internal/store"
 	"github.com/debrajrout/sutra/migrations"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestScheduleToClose(t *testing.T) {

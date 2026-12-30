@@ -25,7 +25,8 @@ function ScheduleFormPage() {
         title={editing ? <>Edit <span className="font-mono">{id}</span></> : "New schedule"}
         description={editing ? "Changes apply from the next fire. Runs already started are not touched." : "Start a workflow on a cron expression or a fixed interval."}
       />
-      {editing && existing.isError ? (
+      {/* A failed background refresh keeps the loaded schedule, so keep the form and what was typed. */}
+      {editing && existing.isError && !existing.data ? (
         <ErrorCard title="This schedule couldn't be loaded" error={existing.error} onRetry={() => existing.refetch()} />
       ) : (
         <ScheduleForm

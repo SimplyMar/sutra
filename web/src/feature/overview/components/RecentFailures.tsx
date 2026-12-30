@@ -5,12 +5,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RelativeTime } from "@/components/RelativeTime";
 import { useWorkflows } from "../../workflows/hooks";
 import { workflowLink } from "../../workflows/status";
+import { RunStatusBadge } from "../../workflows/components/RunStatusBadge";
+import { RECENT_FAILURES } from "../recentFailures";
 
-const FILTERS = { status: "FAILED", order: "closed_desc", limit: 5 } as const;
-
-/** The five latest failed runs, with their error. */
+/** The five latest failed or timed-out runs, with their error. */
 export function RecentFailures() {
-  const q = useWorkflows(FILTERS);
+  const q = useWorkflows(RECENT_FAILURES);
   if (q.isLoading) {
     return (
       <div className="space-y-2 p-5">
@@ -28,7 +28,7 @@ export function RecentFailures() {
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-success/12 text-success">
           <CheckCircle2 className="h-4 w-4" />
         </span>
-        No failed runs found.
+        No failed or timed-out runs found.
       </div>
     );
   }
@@ -37,7 +37,7 @@ export function RecentFailures() {
       {runs.map((r) => (
         <li key={r.run_id}>
           <Link to={workflowLink(r.workflow_id, r.run_id)} className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/60">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" aria-hidden />
+            <RunStatusBadge status={r.status} className="shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
                 <span className="truncate font-mono text-[13px] font-medium">{r.workflow_id}</span>

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/parquet-go/parquet-go"
 	"github.com/debrajrout/sutra/sdk/api"
+	"github.com/parquet-go/parquet-go"
 )
 
 func TestArchiveParquetRecords(t *testing.T) {

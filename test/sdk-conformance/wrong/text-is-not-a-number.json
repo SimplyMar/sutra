@@ -1,0 +1,53 @@
+{
+  "about": "7 and \"7\" are different results.",
+  "workflow": "Pick",
+  "tasks": [
+    {
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Pick",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "local",
+            "name": "pick",
+            "status": "COMPLETED",
+            "output": 7,
+            "attempt": 0,
+            "scheduled_task": 1,
+            "seen_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:01Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "Use",
+            "status": "COMPLETED",
+            "output": "used",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "complete_workflow", "output": "7"}], "seen_steps": [2]}
+    }
+  ],
+  "difference": "commands[0].output"
+}

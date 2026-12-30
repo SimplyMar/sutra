@@ -11,11 +11,14 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	dto "github.com/prometheus/client_model/go"
 
+	"github.com/debrajrout/sutra/internal/metrics"
 	"github.com/debrajrout/sutra/internal/payload"
 	"github.com/debrajrout/sutra/internal/store"
 )
@@ -59,20 +62,82 @@ func (f fakeSoftDelete) SoftDeleteRetention(context.Context) (time.Duration, err
 	return f.d, f.err
 }
 
+type changingBucket struct {
+	calls int
+}
+
+func (b *changingBucket) SoftDeleteRetention(context.Context) (time.Duration, error) {
+	b.calls++
+	switch b.calls {
+	case 1:
+		return time.Hour, nil
+	case 2, 3:
+		return 24 * time.Hour, nil
+	default:
+		return 0, errors.New("offline")
+	}
+}
+
+func TestSoftDeleteRefresh(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var logs strings.Builder
+		b := new(changingBucket)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			WatchSoftDelete(ctx, b, 24*time.Hour, slog.New(slog.NewTextHandler(&logs, nil)))
+		}()
+		for i, want := range []struct {
+			retention, short float64
+		}{{3600, 1}, {86400, 0}, {86400, 0}, {-1, 1}} {
+			if i > 0 {
+				time.Sleep(time.Hour)
+			}
+			synctest.Wait()
+			var retention, short dto.Metric
+			if err := metrics.PayloadSoftDeleteRetention.Write(&retention); err != nil {
+				t.Fatal(err)
+			}
+			if err := metrics.PayloadSoftDeleteShort.Write(&short); err != nil {
+				t.Fatal(err)
+			}
+			if retention.GetGauge().GetValue() != want.retention || short.GetGauge().GetValue() != want.short {
+				t.Fatalf("hour %d: retention %v, short %v, want %+v", i, &retention, &short, want)
+			}
+		}
+		cancel()
+		synctest.Wait()
+		select {
+		case <-done:
+			if b.calls != 4 || strings.Count(logs.String(), "\n") != 3 {
+				t.Fatalf("want 4 reads and 3 log entries, got %d reads and logs %q", b.calls, logs.String())
+			}
+		default:
+			t.Fatal("retention check did not stop on cancellation")
+		}
+	})
+}
+
 func TestCheckSoftDelete(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	var last softDeleteStatus
 	week := 7 * 24 * time.Hour
-	if got := CheckSoftDelete(context.Background(), fakeSoftDelete{d: week}, week, log); got != week {
+	if got := last.check(context.Background(), fakeSoftDelete{d: week}, week, log); got != week {
 		t.Fatalf("enough retention: %s", got)
 	}
-	if got := CheckSoftDelete(context.Background(), fakeSoftDelete{d: 0}, week, log); got != 0 {
+	if got := last.check(context.Background(), fakeSoftDelete{d: 0}, week, log); got != 0 {
 		t.Fatalf("soft delete off: %s", got)
 	}
-	if got := CheckSoftDelete(context.Background(), fakeSoftDelete{err: payload.ErrNoBucketAccess}, week, log); got != -1 {
+	if got := last.check(context.Background(), fakeSoftDelete{err: payload.ErrNoBucketAccess}, week, log); got != -1 {
 		t.Fatalf("no permission must warn and go on: %s", got)
 	}
-	if got := CheckSoftDelete(context.Background(), fakeSoftDelete{err: errors.New("boom")}, 0, log); got != -1 {
-		t.Fatalf("no PITR window: %s", got)
+	var logs strings.Builder
+	b := new(changingBucket)
+	WatchSoftDelete(t.Context(), b, 0, slog.New(slog.NewTextHandler(&logs, nil)))
+	if b.calls != 0 || logs.Len() != 0 {
+		t.Fatalf("disabled check: %d reads, logs %q", b.calls, logs.String())
 	}
 }
 

@@ -62,20 +62,22 @@ A canceled timer's step ends as `CANCELED`. Its future returns `ErrCanceled`. Se
 
 ### A retry loop with waits
 
-A common pattern is "try, wait, try again". Use `Sleep` for the wait. The wait is durable, so it can be days long:
+A common pattern is "try, wait, try again". Use `Sleep` for the wait. Give the activity one attempt so the workflow, not the activity retry policy, controls the five tries:
 
 ```go
 func SyncWorkflow(ctx sutra.Context, in SyncIn) (string, error) {
-    opts := sutra.ActivityOptions{StartToClose: time.Minute}
+    opts := sutra.ActivityOptions{StartToClose: time.Minute, RetryPolicy: &sutra.RetryPolicy{MaxAttempts: 1}}
     for attempt := 1; attempt <= 5; attempt++ {
         res, err := sutra.ExecuteActivity[string](ctx, "Sync", in, opts).Get(ctx)
         if err == nil {
             return res, nil
         }
-        if attempt == 5 {
+        if attempt == 5 || sutra.IsCanceled(err) {
             return "", err
         }
-        sutra.Sleep(ctx, time.Hour) // wait an hour before the next try
+        if err := sutra.Sleep(ctx, time.Hour); err != nil {
+            return "", err
+        }
     }
     return "", nil
 }

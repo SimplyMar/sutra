@@ -11,7 +11,7 @@ function WorkflowDetailPage() {
 
   return (
     <PageContainer width="wide">
-      <WorkflowDetailView key={`${wid}:${runId ?? ""}`} workflowId={wid} runId={runId} />
+      <WorkflowDetailView key={wid} workflowId={wid} runId={runId} />
     </PageContainer>
   );
 }

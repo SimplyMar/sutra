@@ -15,6 +15,7 @@ import { REFRESH_MS } from "../constants/api";
 import { GroupCapacity } from "../feature/overview/components/GroupCapacity";
 import { QueueHealth } from "../feature/overview/components/QueueHealth";
 import { RecentFailures } from "../feature/overview/components/RecentFailures";
+import { RECENT_FAILURES_LINK } from "../feature/overview/recentFailures";
 import { RetryingActivities } from "../feature/overview/components/RetryingActivities";
 import { useNamespace } from "../feature/namespace/namespaceStore";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -149,7 +150,7 @@ function OverviewPage() {
         <SectionCard
           title="Recent failures"
           padded={false}
-          actions={<Button variant="ghost" size="xs" asChild><Link to="/console/workflows?status=FAILED&order=closed_desc">View failed runs <ArrowRight /></Link></Button>}
+          actions={<Button variant="ghost" size="xs" asChild><Link to={RECENT_FAILURES_LINK}>View failed and timed-out runs <ArrowRight /></Link></Button>}
         >
           <RecentFailures />
         </SectionCard>

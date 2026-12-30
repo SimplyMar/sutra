@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // timezone data for schedules, so the binary works on images without tzdata
@@ -61,6 +62,7 @@ func main() {
 
 	switch os.Args[1] {
 	case "server":
+		warnUnknownSettings(log)
 		server.Version = version
 		err = server.Run(ctx, cfg, log)
 	case "migrate":
@@ -87,8 +89,22 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer db.Close()
 	applied, err := db.MigrateWith(ctx, store.MigrateOptions{Log: log})
+	if err != nil {
+		return err
+	}
 	log.Info("migrations applied", "count", len(applied), "versions", applied)
-	return err
+	return nil
+}
+
+// warnUnknownSettings logs names only: a misspelled variable may hold a key.
+func warnUnknownSettings(log *slog.Logger) {
+	names := os.Environ()
+	for i, v := range names {
+		names[i], _, _ = strings.Cut(v, "=")
+	}
+	for _, warning := range config.UnknownSettings(names) {
+		log.Warn(warning)
+	}
 }
 
 func newLogger(level string) *slog.Logger {

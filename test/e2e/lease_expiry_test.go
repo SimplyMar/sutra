@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/debrajrout/sutra/internal/store"
+	"github.com/google/uuid"
 )
 
 // Hold the run lock so the background reaper cannot rotate the test token.

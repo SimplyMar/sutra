@@ -20,6 +20,27 @@ export function runListRefresh(live: boolean, runs: { status: RunStatus }[] | un
   return live || runs?.some((r) => isOpen(r.status)) ? every : false;
 }
 
+/** The tabs that load one payload of the run, named like the API's `view` values. */
+export const PAYLOAD_VIEWS = ["input", "result", "state"] as const;
+export type PayloadView = (typeof PAYLOAD_VIEWS)[number];
+
+export function isPayloadView(view: string): view is PayloadView {
+  return (PAYLOAD_VIEWS as readonly string[]).includes(view);
+}
+
+/** How often a payload refreshes: the input never changes, the result and state can until the run closes. */
+export function payloadRefresh(view: PayloadView, status: RunStatus | undefined, every: number): number | false {
+  return view !== "input" && isOpen(status) ? every : false;
+}
+
+/**
+ * The run to keep on the page while the same run loads under its own ID, for example after a tab adds
+ * `run_id` to the address. Another run is never shown in its place.
+ */
+export function sameRun<T extends { run_id: string }>(previous: T | undefined, runId: string | undefined): T | undefined {
+  return previous?.run_id === runId ? previous : undefined;
+}
+
 /**
  * RUNNING blue, QUEUED gray, COMPLETED green, FAILED red, CANCELED/TERMINATED amber,
  * TIMED_OUT red outline with a clock (failed-like, but told apart by shape and icon),

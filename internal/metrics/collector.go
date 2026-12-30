@@ -9,13 +9,22 @@ import (
 	"github.com/debrajrout/sutra/internal/supervisor"
 )
 
+type gaugeSource interface {
+	Gauges(context.Context) (*store.GaugeSnapshot, error)
+	LimitGauges(context.Context) ([]store.LimitGauge, error)
+	HotTableStats(context.Context) ([]store.TableStat, error)
+}
+
 // RunCollector refreshes the database gauges every interval until ctx ends.
-func RunCollector(ctx context.Context, db *store.DB, interval time.Duration, log *slog.Logger) {
+func RunCollector(ctx context.Context, db gaugeSource, interval time.Duration, log *slog.Logger) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
 		supervisor.Beat(ctx)
-		if err := collect(ctx, db); err != nil && ctx.Err() == nil {
+		if err := collect(ctx, db); err == nil {
+			dbMetricsLastSuccess.SetToCurrentTime()
+		} else if ctx.Err() == nil {
+			dbMetricsRefreshFailures.Inc()
 			log.Warn("metrics collect failed", "error", err)
 		}
 		select {
@@ -26,13 +35,23 @@ func RunCollector(ctx context.Context, db *store.DB, interval time.Duration, log
 	}
 }
 
-func collect(ctx context.Context, db *store.DB) error {
+func collect(ctx context.Context, db gaugeSource) error {
 	qctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	g, err := db.Gauges(qctx)
 	if err != nil {
 		return err
 	}
+	lg, err := db.LimitGauges(qctx)
+	if err != nil {
+		return err
+	}
+	ts, err := db.HotTableStats(qctx)
+	if err != nil {
+		return err
+	}
+
+	// Keep the last complete set of gauges if any query fails.
 	QueueReady.Reset()
 	QueueOldest.Reset()
 	QueueRunning.Reset()
@@ -48,10 +67,6 @@ func collect(ctx context.Context, db *store.DB) error {
 	RunsBlocked.Reset()
 	for ns, n := range g.Blocked {
 		RunsBlocked.WithLabelValues(ns).Set(float64(n))
-	}
-	lg, err := db.LimitGauges(qctx)
-	if err != nil {
-		return err
 	}
 	NamespaceLimit.Reset()
 	NamespaceUsage.Reset()
@@ -70,12 +85,10 @@ func collect(ctx context.Context, db *store.DB) error {
 			NamespaceUsage.WithLabelValues(n.NS, "storage_bytes").Set(float64(*n.StorageBytes))
 		}
 	}
-	if ts, err := db.HotTableStats(qctx); err == nil {
-		for _, s := range ts {
-			TableTuples.WithLabelValues(s.Table, "live").Set(float64(s.Live))
-			TableTuples.WithLabelValues(s.Table, "dead").Set(float64(s.Dead))
-			TableSinceVacuum.WithLabelValues(s.Table).Set(s.SinceAutovacuumSec)
-		}
+	for _, s := range ts {
+		TableTuples.WithLabelValues(s.Table, "live").Set(float64(s.Live))
+		TableTuples.WithLabelValues(s.Table, "dead").Set(float64(s.Dead))
+		TableSinceVacuum.WithLabelValues(s.Table).Set(s.SinceAutovacuumSec)
 	}
 	TimerLag.Set(g.TimerLag)
 	ScheduleLag.Set(g.ScheduleLag)

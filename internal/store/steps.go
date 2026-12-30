@@ -307,6 +307,22 @@ func (t *Tx) InsertSignal(ctx context.Context, runID uuid.UUID, name string, pay
 	return tag.RowsAffected() == 1, nil
 }
 
+// SignalStoredEarlierInChain reports whether a run that led to this one by continue-as-new
+// already holds a signal with this request ID. It walks back from the newest run and stops
+// at the first one that closed longer than window ago.
+func (t *Tx) SignalStoredEarlierInChain(ctx context.Context, runID uuid.UUID, requestID string, window time.Duration) (bool, error) {
+	var stored bool
+	err := t.tx.QueryRow(ctx, `WITH RECURSIVE chain AS (
+			SELECT run_id, continued_from FROM runs WHERE run_id = $1
+			UNION ALL
+			SELECT r.run_id, r.continued_from FROM chain c JOIN runs r ON r.run_id = c.continued_from
+			WHERE r.closed_at > now() - make_interval(secs => $3)
+		)
+		SELECT EXISTS (SELECT 1 FROM chain c JOIN signals s ON s.run_id = c.run_id AND s.request_id = $2
+			WHERE c.run_id <> $1)`, runID, requestID, window.Seconds()).Scan(&stored)
+	return stored, err
+}
+
 // ConsumeSignal marks a signal as read at a journal seq and returns its payload.
 func (t *Tx) ConsumeSignal(ctx context.Context, runID uuid.UUID, signalID int64, seq int) (name string, payload []byte, err error) {
 	err = t.tx.QueryRow(ctx, `UPDATE signals SET consumed_seq = $3 WHERE id = $1 AND run_id = $2 AND consumed_seq IS NULL

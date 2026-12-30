@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const scoped = `{"role":"reader","namespace":"team"}`
@@ -91,6 +94,75 @@ func TestSummaryAllowlist(t *testing.T) {
 	b, _ := json.Marshal(out)
 	if err != nil || strings.Contains(string(b), "PRIVATE") || !strings.Contains(out.Guidance, "Replay diverged") || out.Events != 12 || out.Pending[0].Attempt != 3 {
 		t.Fatalf("bad projection %v", err)
+	}
+}
+
+func TestSchedulesAllowlist(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/namespaces/team/schedules" || r.URL.RawQuery != "" {
+			t.Error("wrong target")
+		}
+		fmt.Fprint(w, `{"schedules":[
+ {"id":"nightly","spec":{"cron":"0 2 * * *","timezone":"Asia/Kolkata"},"overlap":"SKIP","paused":true,"note":"PRIVATE",
+  "action":{"workflow_type":"Report","queue":"reports","input":"PRIVATE","tags":{"x":"PRIVATE"},"concurrency_key":"PRIVATE"},
+  "next_fire_at":"2026-12-28T20:30:00Z","last_fire_at":"2026-12-27T20:30:00Z","last_workflow_id":"PRIVATE","fires_total":7,"skipped_total":2},
+ {"id":"ended","spec":{"interval":"15m0s"},"overlap":"ALLOW_ALL","paused":false,
+  "action":{"workflow_type":"Sync","queue":"sync"},"fires_total":3,"skipped_total":0}]}`)
+	})
+	out, err := c.schedules(t.Context(), page{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(out)
+	want := `{"schedules":[` +
+		`{"id":"nightly","cron":"0 2 * * *","timezone":"Asia/Kolkata","overlap":"SKIP","paused":true,"workflow_type":"Report","queue":"reports",` +
+		`"next_fire_at":"2026-12-28T20:30:00Z","last_fire_at":"2026-12-27T20:30:00Z","fires_total":7,"skipped_total":2},` +
+		`{"id":"ended","interval":"15m0s","timezone":"UTC","overlap":"ALLOW_ALL","paused":false,"workflow_type":"Sync","queue":"sync","fires_total":3,"skipped_total":0}]}`
+	if err != nil || string(b) != want {
+		t.Fatalf("got %s\nwant %s", b, want)
+	}
+}
+
+func TestSchedulesPages(t *testing.T) {
+	rows := make([]string, 51)
+	for i := range rows {
+		rows[i] = fmt.Sprintf(`{"id":"s%d"}`, i)
+	}
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"schedules":[%s]}`, strings.Join(rows, ","))
+	})
+	first, err := c.schedules(t.Context(), page{})
+	if err != nil || len(first.Schedules) != 50 || first.Next != 50 {
+		t.Fatal(len(first.Schedules), first.Next, err)
+	}
+	second, err := c.schedules(t.Context(), page{Offset: first.Next})
+	if err != nil || len(second.Schedules) != 1 || second.Schedules[0].ID != "s50" || second.Next != 0 {
+		t.Fatalf("%+v %v", second, err)
+	}
+	if _, err := c.schedules(t.Context(), page{Offset: -1}); err == nil {
+		t.Error("accepted negative offset")
+	}
+}
+
+func TestSchedulesToolNeedsReader(t *testing.T) {
+	for role, want := range map[string]bool{"reader": true, "viewer": false} {
+		ours, theirs := mcp.NewInMemoryTransports()
+		if _, err := server(&client{role: role}).Connect(t.Context(), theirs, nil); err != nil {
+			t.Fatal(err)
+		}
+		session, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), ours, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools, err := session.ListTools(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return tool.Name == "sutra_list_schedules" })
+		if got != want {
+			t.Errorf("%s key sees the tool: %v", role, got)
+		}
+		_ = session.Close()
 	}
 }
 

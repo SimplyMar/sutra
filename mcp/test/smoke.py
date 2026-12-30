@@ -104,6 +104,8 @@ try:
     for i in range(2):
         post("workflows", workflow_id="case-" + str(i), workflow_type="Order",
              queue="orders", input={"data": secret})
+    post("schedules", id="nightly", spec={"cron": "0 2 * * *"}, paused=True, note=secret,
+         action={"workflow_type": "Report", "queue": "reports", "input": secret, "tags": {"data": secret}})
     with session() as rpc:
         assert tools(rpc) == {"sutra_get_guide"}
         for topic in ("workflow", "quickstart", "retries", "troubleshooting"):
@@ -119,7 +121,7 @@ try:
         assert sum(row["count"] for row in call(rpc, "get_counts")["counts"]) == 2
     with session(reader) as rpc:
         assert tools(rpc) == {"sutra_get_guide", "sutra_get_queues", "sutra_list_workflows",
-                              "sutra_inspect_workflow", "sutra_list_pending_activities"}
+                              "sutra_inspect_workflow", "sutra_list_pending_activities", "sutra_list_schedules"}
         page = call(rpc, "list_workflows", queue="orders", limit=1)
         other = call(rpc, "list_workflows", queue="orders", limit=1, cursor=page["next"])
         for _ in range(50):
@@ -129,6 +131,8 @@ try:
         assert obj["run"]["status"] == "RUNNING"
         assert any(q["workflow_ready"] == 2 for q in call(rpc, "get_queues")["queues"])
         assert not call(rpc, "list_pending_activities", state="RETRY_WAIT")["pending_activities"]
+        (nightly,) = call(rpc, "list_schedules")["schedules"]
+        assert nightly["paused"] and nightly["cron"] == "0 2 * * *" and nightly["queue"] == "reports"
         invalid = rpc("tools/call", name="sutra_get_queues", arguments={"namespace": "other"})
         assert "error" in invalid or invalid["result"].get("isError")
     with session(reader, "other", reject=True):

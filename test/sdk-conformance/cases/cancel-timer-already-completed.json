@@ -1,0 +1,111 @@
+{
+  "about": "The timer has already fired when stop arrives. Do not cancel it.",
+  "workflow": "CancelTimer",
+  "tasks": [
+    {
+      "about": "Start a timer, then wait for stop.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "CancelTimer",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": null,
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {"commands": [{"duration": "2s", "kind": "start_timer", "name": "timer", "seq": 1}]}
+    },
+    {
+      "about": "Both the fired timer and stop are visible. Do not send cancel_timer.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "CancelTimer",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": null,
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02.006014Z",
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:00.006014Z",
+            "closed_at": "2026-01-01T00:00:02.026156Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "stop", "payload": "stop"}]
+      },
+      "complete": {"commands": [{"kind": "consume_signal", "seq": 2, "signal_id": 1}], "seen_signals": [1], "seen_steps": [1]}
+    },
+    {
+      "about": "Replay the completed timer, then finish on end.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "CancelTimer",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": null,
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02.006014Z",
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:00.006014Z",
+            "closed_at": "2026-01-01T00:00:02.026156Z"
+          },
+          {
+            "seq": 2,
+            "kind": "signal",
+            "name": "stop",
+            "status": "COMPLETED",
+            "output": "stop",
+            "attempt": 0,
+            "signal_id": 1,
+            "scheduled_task": 2,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:02.822724Z",
+            "started_at": "2026-01-01T00:00:02.822724Z",
+            "closed_at": "2026-01-01T00:00:02.822724Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "stop", "seen_task": 2, "consumed_seq": 2}, {"id": 2, "name": "end", "payload": "end"}]
+      },
+      "complete": {"commands": [{"kind": "consume_signal", "seq": 3, "signal_id": 2}, {"kind": "complete_workflow", "output": "done"}], "seen_signals": [2]}
+    }
+  ]
+}

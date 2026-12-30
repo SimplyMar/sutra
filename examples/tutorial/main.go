@@ -39,6 +39,9 @@ func OrderWorkflow(ctx sutra.Context, o Order) (string, error) {
 		}).
 		AddFuture(deadline, func() {}).
 		Select(ctx)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if !approved {
 		return "not approved in time", nil
 	}

@@ -1,0 +1,123 @@
+{
+  "about": "Two activities run at once, and the second one finishes first.",
+  "workflow": "Race",
+  "tasks": [
+    {
+      "about": "Start both.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Race",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {
+        "commands": [
+          {"kind": "schedule_activity", "seq": 1, "name": "A", "activity": {"queue": "q"}},
+          {"kind": "schedule_activity", "seq": 2, "name": "B", "activity": {"queue": "q"}}
+        ]
+      }
+    },
+    {
+      "about": "B is done. A is still running.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Race",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "A",
+            "status": "STARTED",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "B",
+            "status": "COMPLETED",
+            "output": "b",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [], "seen_steps": [2]}
+    },
+    {
+      "about": "A is done too. Both results are here, but the code saw B first, so B stays first.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Race",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "activity",
+            "name": "A",
+            "status": "COMPLETED",
+            "output": "a",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:05Z"
+          },
+          {
+            "seq": 2,
+            "kind": "activity",
+            "name": "B",
+            "status": "COMPLETED",
+            "output": "b",
+            "attempt": 1,
+            "scheduled_task": 1,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "complete_workflow", "output": ["b", "a"]}], "seen_steps": [1]}
+    }
+  ]
+}

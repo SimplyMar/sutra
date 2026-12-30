@@ -1,0 +1,76 @@
+{
+  "about": "0 and null are different results.",
+  "workflow": "Collect",
+  "tasks": [
+    {
+      "receive": {
+        "task_id": 105,
+        "lease_token": "lease-5",
+        "attempt": 1,
+        "task_number": 5,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 4,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          },
+          {
+            "seq": 2,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": "a",
+            "attempt": 0,
+            "signal_id": 1,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": 0,
+            "attempt": 0,
+            "signal_id": 2,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": [
+          {"id": 1, "name": "item", "seen_task": 2, "consumed_seq": 2},
+          {"id": 2, "name": "item", "seen_task": 2, "consumed_seq": 3},
+          {"id": 3, "name": "note", "payload": "hi", "seen_task": 4},
+          {"id": 4, "name": "item", "payload": "c"}
+        ]
+      },
+      "complete": {
+        "commands": [{"kind": "consume_signal", "seq": 4, "signal_id": 4}, {"kind": "complete_workflow", "output": ["a", null, "c"]}],
+        "seen_signals": [4]
+      }
+    }
+  ],
+  "difference": "commands[1].output[1]"
+}

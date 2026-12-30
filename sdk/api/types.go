@@ -540,6 +540,11 @@ type PauseScheduleRequest struct {
 	Note   string `json:"note,omitempty"`
 }
 
+// TriggerScheduleRequest optionally identifies a manual trigger for safe retries.
+type TriggerScheduleRequest struct {
+	RequestID string `json:"request_id,omitempty"`
+}
+
 // ---- overview ----
 
 // WorkerLoad is a point-in-time count of valid task leases for one worker identity on one queue.

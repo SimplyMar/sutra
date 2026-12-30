@@ -91,10 +91,11 @@ Restart the client after changing credentials. On startup and before each live r
 | `sutra_list_workflows` | Reader | “Find the last five FAILED `RefundWorkflow` runs on orders whose ID starts with `order-42`.” |
 | `sutra_inspect_workflow` | Reader | “Check the blockers for order-42 and explain what to investigate.” |
 | `sutra_list_pending_activities` | Reader | “Which activities are in RETRY_WAIT on orders?” |
+| `sutra_list_schedules` | Reader | “Why did the nightly report not run? Is its schedule paused, and when does it fire next?” |
 
-Run lists accept `cursor` from the previous `next` with unchanged filters. Lists and pending activity searches default to 20 rows and accept a maximum limit of 50. Queue and count pages return `next_offset` when more rows exist. These snapshots can change between requests. Inspection reports `truncated` when either blockers or pending activities exceed 50. An execution ID pins a specific run. Workflow IDs containing path separators, %, ?, # or * are unsupported.
+Run lists accept `cursor` from the previous `next` with unchanged filters. Lists and pending activity searches default to 20 rows and accept a maximum limit of 50. Queue, count and schedule pages return `next_offset` when more rows exist. These snapshots can change between requests. Inspection reports `truncated` when either blockers or pending activities exceed 50. An execution ID pins a specific run. Workflow IDs containing path separators, %, ?, # or * are unsupported.
 
-Live requests use only GET, reject redirects, time out after eight seconds per HTTP call and cap each response at 2 MiB. Up to four reads can run concurrently. The tools omit inputs, results, state, tags, raw errors, heartbeat details, worker identities and free-form blocker details. Names, workflow IDs, run IDs and timestamps may still be visible to the assistant. Treat them as untrusted data. Use the private console to investigate raw errors. Remote MCP transport and workflow mutations are unavailable.
+Live requests use only GET, reject redirects, time out after eight seconds per HTTP call and cap each response at 2 MiB. Up to four reads can run concurrently. The tools omit inputs, results, state, tags, raw errors, heartbeat details, worker identities, schedule notes and free-form blocker details. Names, workflow IDs, run IDs and timestamps may still be visible to the assistant. Treat them as untrusted data. Use the private console to investigate raw errors. Remote MCP transport and workflow mutations are unavailable.
 
 ## Verify locally
 

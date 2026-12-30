@@ -105,6 +105,8 @@ The script runs `sutra verify-payloads -json` and writes the report to `-out`. T
 | `1` | Some objects are missing. The report lists them by run. |
 | `2` | The check could not run, or some objects could not be checked. |
 
+If the drill exits 2, check the settings and connectivity before retrying. A failed connection can leave an empty report.
+
 ### What was proven in Docker
 
 End-to-end test `TestPR1` checked the drill like this:

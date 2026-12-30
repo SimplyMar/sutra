@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { backfillProgress, defaultBackfillRange, offsetLabel, tzOffsetMs, utcToZonedInput, zonedToUtc } from '../src/feature/schedules/backfill.ts';
 import { deadlineKind, deadlineNear, eventChips } from '../src/feature/workflows/diagnostics.ts';
-import { runListRefresh } from '../src/feature/workflows/status.ts';
+import { isPayloadView, payloadRefresh, runListRefresh, sameRun } from '../src/feature/workflows/status.ts';
 
 test('a list of runs refreshes while the page\'s run or a listed run is open', () => {
   assert.equal(runListRefresh(true, undefined, 5000), 5000);
@@ -13,6 +13,23 @@ test('a list of runs refreshes while the page\'s run or a listed run is open', (
   assert.equal(runListRefresh(false, [{ status: 'COMPLETED' }, { status: 'CONTINUED_AS_NEW' }], 5000), false);
   assert.equal(runListRefresh(false, [], 5000), false);
   assert.equal(runListRefresh(false, undefined, 5000), false);
+});
+
+test('only the payload tabs load a payload, and an input never refreshes', () => {
+  assert.deepEqual(['timeline', 'input', 'result', 'state', 'signals', 'summary'].filter(isPayloadView), ['input', 'result', 'state']);
+  assert.equal(payloadRefresh('input', 'RUNNING', 5000), false);
+  assert.equal(payloadRefresh('result', 'RUNNING', 5000), 5000);
+  assert.equal(payloadRefresh('state', 'QUEUED', 5000), 5000);
+  assert.equal(payloadRefresh('state', 'COMPLETED', 5000), false);
+  assert.equal(payloadRefresh('result', undefined, 5000), false);
+});
+
+test('a loaded run stays on the page only for its own run ID', () => {
+  const run = { run_id: 'a' };
+  assert.equal(sameRun(run, 'a'), run);
+  assert.equal(sameRun(run, 'b'), undefined);
+  assert.equal(sameRun(run, undefined), undefined);
+  assert.equal(sameRun(undefined, undefined), undefined);
 });
 
 test('wall-clock times convert to and from UTC in the schedule timezone', () => {

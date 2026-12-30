@@ -120,7 +120,7 @@ Use `SKIP` for jobs that must not pile up. Use `ALLOW_ALL` only when each run is
 
 ### Trigger now
 
-`trigger` starts one run right away. It ignores the overlap policy. Its workflow ID is `<schedule id>-manual-<8 random characters>`. It counts in `fires_total`.
+`trigger` starts one run right away. It ignores the overlap policy. With an empty body or no `request_id`, its workflow ID is `<schedule id>-manual-<8 random characters>` and each call counts in `fires_total`. Send a nonempty `request_id` to make retries of the same manual trigger return the original workflow and run IDs without counting another fire, even after an edit or archival. For those calls the suffix is a 32-character hexadecimal hash of the request ID. The Go SDK generates one request ID per method invocation, including all transport retries; separate invocations are separate triggers. Retry safety requires an upgraded server.
 
 ### Pause and resume
 

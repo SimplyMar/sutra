@@ -5,7 +5,7 @@ import { REFRESH_MS } from "../../constants/api";
 import { ApiError } from "../../services/api";
 import { useNamespace } from "../namespace/namespaceStore";
 import { workflowsApi, type EventsQuery, type NamespacePendingQuery, type WorkflowFilters } from "./api";
-import { isOpen, runListRefresh } from "./status";
+import { isOpen, payloadRefresh, runListRefresh, sameRun, type PayloadView } from "./status";
 import { searchQuery } from "./search";
 import type { RunFilter, SearchOrder } from "../../types/sutra.types";
 import type { SignalRequest, SignalWithStartRequest, StartWorkflowRequest } from "../../types/sutra.types";
@@ -37,14 +37,26 @@ export function useWorkflows(filters: WorkflowFilters) {
   });
 }
 
-/** The run itself, refreshed every few seconds while it is still open. */
-export function useRun(wid: string, runId: string | undefined, view: string) {
+/** The run itself without its payloads, refreshed every few seconds while it is still open. */
+export function useRun(wid: string, runId: string | undefined) {
+  const ns = useNamespace();
+  return useQuery({
+    queryKey: [...workflowKeys.run(ns, wid, runId), "summary"],
+    queryFn: () => workflowsApi.get(ns, wid, runId, "summary"),
+    enabled: !!ns && !!wid,
+    placeholderData: (prev) => sameRun(prev, runId),
+    refetchInterval: (q) => (q.state.data && isOpen(q.state.data.status) ? REFRESH_MS.openRun : false),
+  });
+}
+
+/** One payload of the run, loaded only while its tab is open. */
+export function useRunPayload(wid: string, runId: string | undefined, view: PayloadView | undefined) {
   const ns = useNamespace();
   return useQuery({
     queryKey: [...workflowKeys.run(ns, wid, runId), view],
-    queryFn: () => workflowsApi.get(ns, wid, runId, view),
-    enabled: !!ns && !!wid,
-    refetchInterval: (q) => (q.state.data && isOpen(q.state.data.status) ? REFRESH_MS.openRun : false),
+    queryFn: () => workflowsApi.get(ns, wid, runId, view!),
+    enabled: !!ns && !!wid && !!runId && !!view,
+    refetchInterval: (q) => (view ? payloadRefresh(view, q.state.data?.status, REFRESH_MS.openRun) : false),
   });
 }
 

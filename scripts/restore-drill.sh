@@ -16,16 +16,25 @@ set -euo pipefail
 
 ns=""
 out="restore-drill-$(date -u +%Y%m%dT%H%M%SZ).json"
+usage() {
+  echo "usage: $0 [-ns NAME] [-out FILE]" >&2
+  exit 2
+}
 while [ $# -gt 0 ]; do
+  [[ -n ${2:-} && $2 != -ns && $2 != -out ]] || usage
   case "$1" in
     -ns) ns="$2"; shift 2 ;;
     -out) out="$2"; shift 2 ;;
-    *) echo "usage: $0 [-ns NAME] [-out FILE]" >&2; exit 2 ;;
+    *) usage ;;
   esac
 done
 
-: "${SUTRA_DATABASE_URL:?set SUTRA_DATABASE_URL to the restored database}"
-: "${SUTRA_GCS_BUCKET:?set SUTRA_GCS_BUCKET to the payload bucket}"
+if [ -z "${SUTRA_DATABASE_URL:-}" ]; then
+  echo "restore-drill: set SUTRA_DATABASE_URL to the restored database" >&2; exit 2
+fi
+if [ -z "${SUTRA_GCS_BUCKET:-}" ]; then
+  echo "restore-drill: set SUTRA_GCS_BUCKET to the payload bucket" >&2; exit 2
+fi
 
 if [ -z "${SUTRA_BIN:-}" ]; then
   if command -v sutra >/dev/null 2>&1; then SUTRA_BIN=sutra; else SUTRA_BIN="go run ./cmd/sutra"; fi
@@ -35,7 +44,7 @@ if [ -n "${METRICS_URL:-}" ]; then
   if ! metrics=$(curl -fsS "$METRICS_URL"); then
     echo "restore-drill: cannot read $METRICS_URL" >&2; exit 2
   fi
-  if echo "$metrics" | grep -q '^sutra_payload_gc_mode{mode="on"} 1'; then
+  if grep -q '^sutra_payload_gc_mode{mode="on"} 1' <<< "$metrics"; then
     echo "restore-drill: payload cleanup is ON on that server. Turn it off first (SUTRA_PAYLOAD_GC=off)." >&2
     exit 2
   fi
@@ -54,6 +63,11 @@ set -e
 # turns every failure into exit code 1.
 if grep -q '"Missing": null' "$out" && ! grep -q '"Errors": 0' "$out"; then
   echo "restore-drill: some objects could not be checked (bucket errors); see $out and run again" >&2
+  exit 2
+fi
+# A connection failure also exits 1, but produces no missing-object list.
+if [ "$code" -eq 1 ] && ! grep -Eq '"Missing":[[:space:]]*\[[[:space:]]*($|[{])' "$out"; then
+  echo "restore-drill: verify-payloads failed (exit $code)" >&2
   exit 2
 fi
 case $code in

@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY_SEARCH, countText, describeFilter, hasFilters, parseSearchParams, parseTag, searchQuery, toRunFilter, toSearchParams } from '../src/feature/workflows/search.ts';
 import { getWorkflowListReturn, restoreWorkflowPaging } from '../src/feature/workflows/paging.ts';
+import { RECENT_FAILURES, RECENT_FAILURES_LINK } from '../src/feature/overview/recentFailures.ts';
+
+test('Recent failures opens the same failed and timed-out search without the five-row preview limit', () => {
+  const { pathname, searchParams } = new URL(RECENT_FAILURES_LINK, 'https://console.example');
+  assert.equal(pathname, '/console/workflows');
+  const search = parseSearchParams(searchParams);
+  assert.deepEqual(toRunFilter(search, 0), { status: ['FAILED', 'TIMED_OUT'] });
+  assert.equal(search.statuses.join(','), RECENT_FAILURES.status);
+  assert.equal(search.order, 'closed_desc');
+  assert.equal(search.order, RECENT_FAILURES.order);
+  assert.equal(RECENT_FAILURES.limit, 5);
+  assert.equal(search.size, EMPTY_SEARCH.size);
+});
 
 test('a search survives a round trip through the URL', () => {
   const url = new URLSearchParams('status=running,FAILED,BLOCKED&type=ReportWF&tag=sutra.backfill=abc&tag=org=acme&created=24h&closed_after=2026-11-01T00:00:00Z&has_task_error=true&order=created_asc&size=100&count=1');

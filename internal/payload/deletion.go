@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/storage"
-	"github.com/google/uuid"
 	"github.com/debrajrout/sutra/internal/supervisor"
+	"github.com/google/uuid"
 	"google.golang.org/api/iterator"
 )
 

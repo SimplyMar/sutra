@@ -1,0 +1,28 @@
+{
+  "about": "The expected command has no input, but the worker sends one.",
+  "workflow": "Greet",
+  "tasks": [
+    {
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Greet",
+          "queue": "q",
+          "status": "RUNNING",
+          "input": "Ada",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "schedule_activity", "seq": 1, "name": "Greet", "activity": {"queue": "q"}}]}
+    }
+  ],
+  "difference": "commands[0].input"
+}

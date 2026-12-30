@@ -2,6 +2,8 @@
 
 Sutra reads its server settings from `SUTRA_*` environment variables. If a variable is missing or empty, the default is used. A bad value (for example, `SUTRA_TIMER_INTERVAL=fast`) stops the server at start with a config error.
 
+A misspelled name does not stop the server. It logs one warning for each `SUTRA_*` variable it does not know, with the closest real name if there is one. Values are never logged. Names used by Kubernetes, Compose, clients and the MCP server give no warning.
+
 The source of truth is `internal/config/config.go`. `.env.example` shows the same values.
 
 ## Server settings

@@ -73,6 +73,50 @@ export function daySpan(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
+export type UsagePeriod = "this" | "previous" | "custom";
+
+export interface UsageRange {
+  period: UsagePeriod;
+  /** YYYY-MM-DD in UTC, or "" when a custom link has no usable date there. */
+  from: string;
+  to: string;
+}
+
+/** Whether a string is a real calendar date written as YYYY-MM-DD. */
+function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  // Some engines roll 2026-02-30 over to March instead of rejecting it.
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+}
+
+/**
+ * The period in a Usage page link: `?period=previous`, or `?from=...&to=...` for a custom range.
+ * Anything else is this month. A missing or unreal date becomes "", so the page can ask for it.
+ */
+export function readUsageRange(params: URLSearchParams, now = new Date()): UsageRange {
+  if (params.has("from") || params.has("to")) {
+    const day = (key: string) => {
+      const value = params.get(key) ?? "";
+      return isDay(value) ? value : "";
+    };
+    return { period: "custom", from: day("from"), to: day("to") };
+  }
+  if (params.get("period") === "previous") return { period: "previous", ...previousMonth(now) };
+  return { period: "this", ...thisMonth(now) };
+}
+
+/** The link parameters for a period; none for this month, the default. */
+export function usageRangeParams({ period, from, to }: UsageRange): Record<string, string> {
+  if (period === "custom") return { from, to };
+  return period === "previous" ? { period } : {};
+}
+
+/** Whether both dates are set, in order and at most 366 days apart. */
+export function isValidRange({ from, to }: { from: string; to: string }): boolean {
+  return !!from && !!to && to >= from && daySpan(from, to) <= 367;
+}
+
 /** Change in percent, or null when the previous value is 0. */
 export function percentChange(current: number, previous: number): number | null {
   if (!previous) return null;

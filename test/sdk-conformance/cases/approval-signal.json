@@ -1,0 +1,123 @@
+{
+  "about": "The signal arrives before the timer fires.",
+  "workflow": "Approval",
+  "tasks": [
+    {
+      "about": "Start the timer and wait.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "start_timer", "seq": 1, "name": "timer", "duration": "1h"}]}
+    },
+    {
+      "about": "The signal is here. Taking it uses step number 2.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "SCHEDULED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:05Z",
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "approve", "payload": "yes"}]
+      },
+      "complete": {
+        "commands": [
+          {"kind": "consume_signal", "seq": 2, "signal_id": 1},
+          {"kind": "schedule_activity", "seq": 3, "name": "Record", "input": "yes", "activity": {"queue": "q"}}
+        ],
+        "seen_signals": [1]
+      }
+    },
+    {
+      "about": "The signal's value now comes from step 2. The server leaves it out of the signal.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Approval",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "SCHEDULED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:05Z",
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z"
+          },
+          {
+            "seq": 2,
+            "kind": "signal",
+            "name": "approve",
+            "status": "COMPLETED",
+            "output": "yes",
+            "attempt": 0,
+            "signal_id": 1,
+            "scheduled_task": 2,
+            "seen_task": 2,
+            "scheduled_at": "2026-01-01T00:00:02Z",
+            "started_at": "2026-01-01T00:00:02Z",
+            "closed_at": "2026-01-01T00:00:02Z"
+          },
+          {
+            "seq": 3,
+            "kind": "activity",
+            "name": "Record",
+            "status": "COMPLETED",
+            "output": "saved",
+            "attempt": 1,
+            "scheduled_task": 2,
+            "scheduled_at": "2026-01-01T00:00:02Z",
+            "started_at": "2026-01-01T00:00:03Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "approve", "seen_task": 2, "consumed_seq": 2}]
+      },
+      "complete": {"commands": [{"kind": "complete_workflow", "output": "saved"}], "seen_steps": [3]}
+    }
+  ]
+}

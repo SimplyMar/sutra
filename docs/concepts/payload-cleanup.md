@@ -56,7 +56,7 @@ Only one replica runs the job at a time (a Postgres advisory lock).
 
 **Why it is safe for restores.** An object is deleted only when both are true: it has been unreferenced for at least `SUTRA_PAYLOAD_GC_GRACE`, and it is older than that. The grace period must be at least `SUTRA_PITR_WINDOW` plus one day (`MinGraceMargin`). So any restore point inside the window still finds its objects. It must also be at least 72 hours (`MinGraceForStaging`), because a staged payload reference ([big fan-outs](payloads-and-gcs.md#big-fan-outs)) may name an object up to 48 hours old. If `on` is set with a shorter grace, the job runs as `dry-run` and logs why.
 
-**The bucket's soft delete is the second safety net.** At startup, the server reads the bucket's soft-delete retention. If it is shorter than the PITR window, or the server cannot read it (for example, a `403`), it logs a warning and sets `sutra_payload_bucket_soft_delete_short` to `1`. See the [runbook](../guides/restore-runbook.md#before-you-start).
+**The bucket's soft delete is the second safety net.** When the PITR window is positive, the server reads the bucket's soft-delete retention at startup and every hour. It logs the first result and subsequent changes. If it is shorter than the PITR window, or the server cannot read it (for example, a `403`), it logs a warning and sets `sutra_payload_bucket_soft_delete_short` to `1`. The next successful check clears the warning if retention covers the window. See the [runbook](../guides/restore-runbook.md#before-you-start).
 
 ## Payload reference map
 
@@ -125,7 +125,7 @@ Every place that writes, reads or deletes a big payload. Use it to check a chang
 | `sutra_payload_gc_last_pass_timestamp_seconds` | When the last pass finished |
 | `sutra_payload_gc_backfill_done` | `1` when the backfill is done |
 | `sutra_payload_gc_mode{mode}` | The mode in use |
-| `sutra_payload_bucket_soft_delete_retention_seconds` | The bucket's soft-delete retention, read at startup (`-1` = could not be read) |
+| `sutra_payload_bucket_soft_delete_retention_seconds` | The bucket's soft-delete retention, read at startup and hourly (`-1` = could not be read) |
 | `sutra_payload_bucket_soft_delete_short` | `1` if the retention is shorter than the PITR window, or unknown |
 
 Alerts in `deploy/prometheus/sutra-alerts.yml`: `SutraPayloadCleanupStuck`, `SutraPayloadCleanupDeleteFailures`, `SutraPayloadSoftDeleteShort`, `SutraPayloadCleanupBlockedByLongTransaction` (3 or more barrier timeouts in 6 hours: a transaction has been open a long time). See [Metrics](../reference/metrics.md#payload-cleanup).

@@ -13,6 +13,15 @@ SKIP = {
     "SUTRA_TEST_FAULTS": "turns the fault injection on",
     "SUTRA_TEST_PANIC": "panic injection for end-to-end tests",
     "SUTRA_TEST_STALL_AFTER": "stall injection for end-to-end tests",
+    # The server knows these only so that it does not warn about them, see internal/config/unknown.go.
+    "SUTRA_IMAGE": "Compose setting",
+    "SUTRA_HELLO_IMAGE": "Compose setting",
+    "SUTRA_POSTGRES_IMAGE": "Compose setting",
+    "SUTRA_CPUS": "Compose setting",
+    "SUTRA_MEM": "Compose setting",
+    "SUTRA_URL": "client setting",
+    "SUTRA_API_KEY": "client setting",
+    "SUTRA_NAMESPACE": "client setting",
 }
 
 # The last character is never "_", so the "SUTRA_*" wildcard in prose is not a name.

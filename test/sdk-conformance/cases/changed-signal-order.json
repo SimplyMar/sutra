@@ -1,0 +1,72 @@
+{
+  "about": "The code was changed: it received the signals in another order.",
+  "workflow": "Collect",
+  "tasks": [
+    {
+      "about": "The journal took signal 2 before signal 1, but the code takes the lowest ID first.",
+      "receive": {
+        "task_id": 104,
+        "lease_token": "lease-4",
+        "attempt": 1,
+        "task_number": 4,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 3,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          },
+          {
+            "seq": 2,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": 0,
+            "attempt": 0,
+            "signal_id": 2,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": "a",
+            "attempt": 0,
+            "signal_id": 1,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": [
+          {"id": 1, "name": "item", "seen_task": 2, "consumed_seq": 3},
+          {"id": 2, "name": "item", "seen_task": 2, "consumed_seq": 2},
+          {"id": 3, "name": "note", "payload": "hi"}
+        ]
+      },
+      "fail": {"type": "NonDeterminism"}
+    }
+  ]
+}

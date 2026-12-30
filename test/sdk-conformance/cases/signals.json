@@ -1,0 +1,228 @@
+{
+  "about": "Signals arrive while the workflow sleeps, with an unrelated one later.",
+  "workflow": "Collect",
+  "tasks": [
+    {
+      "about": "Start the timer.",
+      "receive": {
+        "task_id": 101,
+        "lease_token": "lease-1",
+        "attempt": 1,
+        "task_number": 1,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 0,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [],
+        "signals": []
+      },
+      "complete": {"commands": [{"kind": "start_timer", "seq": 1, "name": "timer", "duration": "1m30s"}]}
+    },
+    {
+      "about": "Two items arrive during the sleep. The code does not receive them yet, but report them.",
+      "receive": {
+        "task_id": 102,
+        "lease_token": "lease-2",
+        "attempt": 1,
+        "task_number": 2,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 1,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "SCHEDULED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "item", "payload": "a"}, {"id": 2, "name": "item", "payload": 0}]
+      },
+      "complete": {"commands": [], "seen_signals": [1, 2]}
+    },
+    {
+      "about": "The sleep is over. Take both, oldest first. 0 is a real value.",
+      "receive": {
+        "task_id": 103,
+        "lease_token": "lease-3",
+        "attempt": 1,
+        "task_number": 3,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 2,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          }
+        ],
+        "signals": [{"id": 1, "name": "item", "payload": "a", "seen_task": 2}, {"id": 2, "name": "item", "payload": 0, "seen_task": 2}]
+      },
+      "complete": {"commands": [{"kind": "consume_signal", "seq": 2, "signal_id": 1}, {"kind": "consume_signal", "seq": 3, "signal_id": 2}], "seen_steps": [1]}
+    },
+    {
+      "about": "A signal with another name. Leave it alone, but report it.",
+      "receive": {
+        "task_id": 104,
+        "lease_token": "lease-4",
+        "attempt": 1,
+        "task_number": 4,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 3,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          },
+          {
+            "seq": 2,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": "a",
+            "attempt": 0,
+            "signal_id": 1,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": 0,
+            "attempt": 0,
+            "signal_id": 2,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": [
+          {"id": 1, "name": "item", "seen_task": 2, "consumed_seq": 2},
+          {"id": 2, "name": "item", "seen_task": 2, "consumed_seq": 3},
+          {"id": 3, "name": "note", "payload": "hi"}
+        ]
+      },
+      "complete": {"commands": [], "seen_signals": [3]}
+    },
+    {
+      "about": "The third item.",
+      "receive": {
+        "task_id": 105,
+        "lease_token": "lease-5",
+        "attempt": 1,
+        "task_number": 5,
+        "run": {
+          "run_id": "00000000-0000-4000-8000-000000000001",
+          "workflow_id": "wf-1",
+          "workflow_type": "Collect",
+          "queue": "q",
+          "status": "RUNNING",
+          "task_count": 4,
+          "created_at": "2026-01-01T00:00:00Z"
+        },
+        "steps": [
+          {
+            "seq": 1,
+            "kind": "timer",
+            "name": "timer",
+            "status": "COMPLETED",
+            "attempt": 0,
+            "fire_at": "2026-01-01T00:00:02Z",
+            "scheduled_task": 1,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:01Z",
+            "closed_at": "2026-01-01T00:00:03Z"
+          },
+          {
+            "seq": 2,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": "a",
+            "attempt": 0,
+            "signal_id": 1,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          },
+          {
+            "seq": 3,
+            "kind": "signal",
+            "name": "item",
+            "status": "COMPLETED",
+            "output": 0,
+            "attempt": 0,
+            "signal_id": 2,
+            "scheduled_task": 3,
+            "seen_task": 3,
+            "scheduled_at": "2026-01-01T00:00:04Z",
+            "started_at": "2026-01-01T00:00:04Z",
+            "closed_at": "2026-01-01T00:00:04Z"
+          }
+        ],
+        "signals": [
+          {"id": 1, "name": "item", "seen_task": 2, "consumed_seq": 2},
+          {"id": 2, "name": "item", "seen_task": 2, "consumed_seq": 3},
+          {"id": 3, "name": "note", "payload": "hi", "seen_task": 4},
+          {"id": 4, "name": "item", "payload": "c"}
+        ]
+      },
+      "complete": {
+        "commands": [{"kind": "consume_signal", "seq": 4, "signal_id": 4}, {"kind": "complete_workflow", "output": ["a", 0, "c"]}],
+        "seen_signals": [4]
+      }
+    }
+  ]
+}
